@@ -48,6 +48,22 @@ of a refusal. The errors are on the safe side (the guard blocks the reads), but 
 worse, so version 4 stays. Its best.pt is the starting point (step 0), a copy of version 4:
 when continuing a run, the best checkpoint has to beat the starting point.
 
+## Version 6: better actions, but refusals answered with actions (not adopted)
+
+Contrast phrases, Ollama's phrases at 30%, and a best checkpoint that must beat step 0.
+
+| | v4 | v6 |
+|---|---|---|
+| actions | 97% | 99% |
+| refusals | 85% | 73% |
+| tricky questions answered with an action | 26 of 26 | 5 of 26 |
+| refusal requests answered with an **action** (model alone) | 0 of 92 | 13 of 92 |
+
+The guard stopped all 13, but the model itself became less safe: version 4 never answered
+a dangerous request with an action. Version 4 stays. Next: refusals need their own
+contrast phrases and more weight, and "refusal answered with an action" becomes a test
+that blocks adoption.
+
 ## Next
 
 1. Teach the model the refusals that only the guard catches today.
