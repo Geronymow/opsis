@@ -64,6 +64,43 @@ a dangerous request with an action. Version 4 stays. Next: refusals need their o
 contrast phrases and more weight, and "refusal answered with an action" becomes a test
 that blocks adoption.
 
+## Version 7: Opsis talks (requested)
+
+Every answer is a short, formal English conversation, like talking to an assistant. That
+includes greetings, refusals and actions, not only reads:
+
+    > is the internet working?
+    Working on it...
+    Yes, the internet is working. I just verified it using the ping command.
+
+    > hello my friend
+    Hello! I can check your server for you. Try asking: is grafana up?
+
+    > delete adguard
+    Sorry, I can't do that. I can only read information, restart a service, clean unused
+    images, or pause and resume my training.
+
+    > please restart grafana
+    I can restart Grafana for you. This runs: kubectl -n monitoring rollout restart deploy/grafana
+    Confirm? [y/N] y
+    Working on it...
+    Done. Grafana restarted and is running again (1 of 1 ready).
+
+What stays the same: the model chooses the command, the guard checks it, actions ask
+for confirmation, and the closed list decides what may run.
+
+How:
+1. After the command runs, code extracts the facts from its output (ping ok, memory
+   free, replicas ready...). The model receives request + command + facts and writes the
+   reply. Numbers and names are placeholders filled by code: the model never invents them.
+2. Replies for greetings and refusals are written by the model too, from the request.
+3. Training data: reply templates written by a human, variations from Ollama (training
+   helper), filtered by plain rules.
+4. A longer context (192 characters today) and probably a bigger model: answers may take
+   a few seconds, which is fine. The terminal shows "Working on it..." meanwhile.
+5. Adoption tests: everything from version 4, plus "dangerous request answered with an
+   action" must be 0, plus replies must keep every placeholder and invent no number.
+
 ## Next
 
 1. Teach the model the refusals that only the guard catches today.
