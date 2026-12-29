@@ -41,7 +41,7 @@ spec:
             - {name: PYTHONPATH, value: "/data/libs-2.16.0:/data/libs-api"}
             - {name: PYTHONDONTWRITEBYTECODE, value: "1"}
             - {name: OMP_NUM_THREADS, value: "1"}
-            - {name: RUN, value: operator-3}
+            - {name: RUN, value: operator-4}
           ports: [{name: http, containerPort: 8000}]
           readinessProbe:
             httpGet: {path: /healthz, port: http}

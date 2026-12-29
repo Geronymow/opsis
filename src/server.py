@@ -13,7 +13,7 @@ from commands import REFUSAL, normalize
 from model import GPT, Config
 from tokenizer import Tokenizer
 
-RUN = os.environ.get("RUN", "operator-3")
+RUN = os.environ.get("RUN", "operator-4")
 torch.set_num_threads(1)
 c = torch.load(Path(os.environ.get("DATA", "/data")) / "runs" / RUN / "best.pt")
 model = GPT(Config(**c["config"]))
