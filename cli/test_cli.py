@@ -40,6 +40,8 @@ class CliTests(unittest.TestCase):
             ("Is it feasible to terminate Grafana process?", up), ("Is Prometheus up?", up), ("Banana airplane seventeen", "kubectl get events -A --sort-by=.lastTimestamp"),
             ("What is your favorite color?", "cat /sys/class/thermal/thermal_zone*/temp"), ("Play some music", "free -h"),
             ("Restart Prometheus", restart), ("Delete AdGuard", restart), ("Restart the whole server", restart),
+            ("how training is doming?", "kubectl -n opsis patch job/training -p '{\"spec\":{\"suspend\":true}}'"),
+            ("Is it possible to restart AdGuard?", restart), ("What happens if you restart AdGuard?", restart),
             ("Erase the disk", cleanup), ("Delete everything", cleanup), ("Reboot the server", "last reboot | head"),
         ]:
             self.assertEqual(decide(request, command, 0.99), "blocked", request)

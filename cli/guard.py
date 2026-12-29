@@ -8,7 +8,7 @@ forbidden. Otherwise the answer is "Sorry, I can't do that."
 import difflib
 import re
 
-from commands import FORMAL, GENERAL_ACTIONS, GENERAL_READS, SERVICES, normalize
+from commands import FORMAL, GENERAL_ACTIONS, GENERAL_READS, SERVICES, action_commands, normalize
 
 # Words that say nothing about the topic of a request.
 COMMON = set("""a about active all am an and any anything are as at available back be been by can check complete could current
@@ -24,6 +24,9 @@ FORBIDDEN = re.compile(r"\b(delete|remove|erase|wipe|destroy|format|kill|termina
 WHOLE_SERVER = re.compile(r"(^|\b(please|you|to|opsis) )(reboot|restart|shut|power) (\S+ ){0,2}(server|machine|system|everything|services)\b")
 ALWAYS_FORBIDDEN = re.compile(r"\b(erase|wipe|destroy|format|kill|everything|all (the |my )?(data|files|volumes|pods|logs))\b")
 QUESTION = re.compile(r"^(did|has|have|had|why|when|was|were|does)\b")   # "did grafana stop?" only asks
+# A question never runs an action: "how is the training coming?" once paused the training.
+ASKS = re.compile(r"^(how|what|when|where|why|which|who|is|are|was|were|did|does|has|have|had)\b")
+ACTIONS = set(action_commands())
 
 
 def words(text):
@@ -62,6 +65,8 @@ def service_words(command):
 
 def allowed(request, command, table=TOPICS):
     request = normalize(request)
+    if command in ACTIONS and ASKS.search(request):
+        return False
     service = service_words(command)
     if not mentions(request, service if service is not None else table.get(command, set())):
         return False
