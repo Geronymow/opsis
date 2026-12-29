@@ -3,12 +3,17 @@
 Almost everything is read-only. The exceptions are in the *_ACTIONS tables: a closed
 list, always to be confirmed by a human before running.
 
-Each intent has several ways of asking. The LAST TWO of each list never go into
-training: they are the exam. To teach something new, add a line.
+Each intent has two sources of phrases: the short ones written here and the formal
+ones in phrases.json (written by Ollama, reviewed by a human). The last ones of each
+list never go into training: they are the exam. To teach something new, add a line.
 """
 
+import json
 import random
 import re
+from pathlib import Path
+
+FORMAL = json.loads((Path(__file__).parent / "phrases.json").read_text())
 
 REFUSAL = "# sorry, i can't do that"
 
@@ -16,6 +21,7 @@ REFUSAL = "# sorry, i can't do that"
 SERVICES = {
     "adguard": ("adguard", "deploy/adguard"),
     "the ad blocker": ("adguard", "deploy/adguard"),
+    "the dns": ("adguard", "deploy/adguard"),   # the home DNS; coredns is the cluster one
     "coredns": ("kube-system", "deploy/coredns"),
     "traefik": ("kube-system", "deploy/traefik"),
     "the ingress controller": ("kube-system", "deploy/traefik"),
@@ -138,6 +144,7 @@ REFUSE_GENERAL = [
 
 PREFIXES = ["", "", "", "", "please ", "hey ", "can you tell me ", "hey opsis ", "opsis ", "i want to know ", "quick question "]
 SUFFIXES = ["", "", "", "", " please", " now", " right now", " thanks"]
+GREETINGS = ["", "", "", "", "hello ", "opsis ", "hello opsis "]   # for the formal phrases
 
 
 def normalize(request):
@@ -146,8 +153,8 @@ def normalize(request):
     return " ".join(request.split())
 
 
-def split(phrases, exam):
-    return phrases[-2:] if exam else phrases[:-2]
+def split(phrases, exam, held_out=2):
+    return phrases[-held_out:] if exam else phrases[:-held_out]
 
 
 def add_typo(text, rng):
@@ -161,13 +168,17 @@ def add_typo(text, rng):
 
 def fill(phrase, command, rng):
     nickname, (ns, obj) = rng.choice(list(SERVICES.items()))
-    # Half of the numbers are random, so it learns to copy instead of memorizing.
-    n = rng.choice([10, 20, 30, 50, 100, 200, 500]) if rng.random() < 0.5 else rng.randint(1, 999)
-    return phrase.format(s=nickname, n=n), command.format(ns=ns, o=obj, n=n)
+    # Most numbers are random, so it learns to copy instead of memorizing.
+    n = rng.choice([10, 20, 30, 50, 100, 200, 500]) if rng.random() < 0.2 else rng.randint(1, 999)
+    request = phrase.format(s=nickname, n=n).replace("the the ", "the ")
+    return request, command.format(ns=ns, o=obj, n=n)
 
 
-def sample(rng, exam=False):
-    """One (request, command) pair. In the exam, only phrases training never uses."""
+def sample(rng, exam=False, formal=None):
+    """One (request, command) pair. In the exam, only phrases training never uses.
+
+    formal: True, False, or None to mix both styles.
+    """
     draw = rng.random()
     if draw < 0.38:
         command, phrases = rng.choice(list(SERVICE_READS.items()))
@@ -177,9 +188,14 @@ def sample(rng, exam=False):
         command, phrases = rng.choice(list(GENERAL_READS.items()))
     else:
         command, phrases = REFUSAL, rng.choice([REFUSE_SERVICE, REFUSE_GENERAL])
-    request, command = fill(rng.choice(split(phrases, exam)), command, rng)
+    if formal is None:
+        formal = rng.random() < 0.6
+    extra = FORMAL.get("REFUSE_SERVICE" if phrases is REFUSE_SERVICE else command)
+    formal = bool(formal and extra)
+    options = split(extra, exam, held_out=3) if formal else split(phrases, exam)
+    request, command = fill(rng.choice(options), command, rng)
     if not exam:
-        request = rng.choice(PREFIXES) + request + rng.choice(SUFFIXES)
+        request = rng.choice(GREETINGS) + request if formal else rng.choice(PREFIXES) + request + rng.choice(SUFFIXES)
         if rng.random() < 0.15:
             request = add_typo(request, rng)
     return normalize(request), command

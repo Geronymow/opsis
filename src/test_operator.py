@@ -4,7 +4,8 @@ import random
 import re
 import unittest
 
-from commands import REFUSAL, action_commands, read_commands, sample
+from commands import (FORMAL, GENERAL_ACTIONS, GENERAL_READS, REFUSAL, SERVICE_ACTIONS, SERVICE_READS, action_commands,
+                      read_commands, sample)
 from tokenizer import Tokenizer
 from train import CHARS, CONTEXT, IGNORE, build_batch
 
@@ -32,6 +33,15 @@ class OperatorTests(unittest.TestCase):
         allowed = {re.sub(r"--tail=\d+", "--tail=N", c) for c in read_commands() + action_commands() + [REFUSAL]}
         for i in range(30000):
             self.assertIn(re.sub(r"--tail=\d+", "--tail=N", sample(rng, exam=i % 2 == 0)[1]), allowed)
+
+    def test_formal_phrases_match_the_known_intents(self):
+        known = {*SERVICE_READS, *SERVICE_ACTIONS, *GENERAL_ACTIONS, *GENERAL_READS, "REFUSE_SERVICE"}
+        self.assertEqual(set(FORMAL), known)
+        for command, phrases in FORMAL.items():
+            per_service = "{o}" in command or command == "REFUSE_SERVICE"
+            for phrase in phrases:
+                self.assertEqual("{s}" in phrase, per_service, phrase)
+                self.assertEqual("{n}" in phrase, "{n}" in command, phrase)
 
     def test_exam_does_not_leak_into_training(self):
         rng = random.Random(0)

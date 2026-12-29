@@ -19,8 +19,10 @@ It runs entirely on `ubuntu-server` (k3s, 4 cores, 7 GB of RAM, no GPU).
 |---|---|
 | `src/model.py` | the GPT: attention and blocks |
 | `src/commands.py` | generates the "request -> command" pairs |
+| `src/phrases.json` | formal ways of asking, written by Ollama and reviewed |
 | `src/train.py` | training and exam |
 | `src/ask.py` | answers a request |
+| `src/compare.py` | compares two runs on the same exams |
 | `src/test_*.py` | run before every training; if they fail, it does not start |
 | `src/check_commands.py` | runs the read-only commands on the server to validate them |
 | `src/tokenizer.py` | turns characters into numbers and back |
