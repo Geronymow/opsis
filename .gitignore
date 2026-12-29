@@ -1,0 +1,6 @@
+__pycache__/
+*.pt
+*.pyc
+credenciais*
+.env
+.DS_Store

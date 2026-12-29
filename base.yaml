@@ -1,0 +1,38 @@
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: gpteco
+---
+# Teto do namespace: sobra CPU e RAM para o AdGuard (DNS da casa).
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: teto
+spec:
+  hard:
+    requests.cpu: "2"
+    requests.memory: 2Gi
+    limits.cpu: "5"
+    limits.memory: 3Gi
+---
+# Se faltar memória no node, os treinos tendem a sair antes dos outros pods.
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: treino
+value: -10
+preemptionPolicy: Never
+description: Treinos de IA; podem ser interrompidos.
+---
+# Livros, bibliotecas e checkpoints.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: projeto
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 10Gi

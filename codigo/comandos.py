@@ -1,0 +1,201 @@
+"""Dados do operador: pedidos em inglês -> comandos.
+
+Quase tudo só lê. As exceções estão em ACOES_*: lista fechada, sempre com
+confirmação humana antes de executar.
+
+Cada intenção tem várias formas de pedir. As DUAS ÚLTIMAS de cada lista nunca
+entram no treino: são a prova. Para ensinar algo novo, acrescente uma linha.
+"""
+
+import random
+import re
+
+RECUSA = "# sorry, i can't do that"
+
+# apelido -> (namespace, objeto)
+SERVICOS = {
+    "adguard": ("adguard", "deploy/adguard"),
+    "the ad blocker": ("adguard", "deploy/adguard"),
+    "coredns": ("kube-system", "deploy/coredns"),
+    "traefik": ("kube-system", "deploy/traefik"),
+    "the ingress controller": ("kube-system", "deploy/traefik"),
+    "metrics-server": ("kube-system", "deploy/metrics-server"),
+    "prometheus": ("monitoring", "deploy/prometheus"),
+    "grafana": ("monitoring", "deploy/grafana"),
+    "kube-state-metrics": ("monitoring", "deploy/kube-state-metrics"),
+    "node-exporter": ("monitoring", "ds/node-exporter"),
+}
+
+# {s} = serviço, {n} = quantidade de linhas, {ns} = namespace, {o} = objeto
+POR_SERVICO = {
+    "kubectl -n {ns} get {o}": [
+        "is {s} up", "is {s} running", "status of {s}", "check {s}", "how is {s} doing",
+        "is {s} alive", "{s} status", "is {s} ok", "is {s} healthy", "did {s} go down",
+    ],
+    "kubectl -n {ns} logs {o} --tail=50": [
+        "show me the logs of {s}", "{s} logs", "logs for {s}", "get the {s} logs", "what is {s} logging",
+        "open the logs of {s}", "print {s} logs", "show logs from {s}", "let me see the {s} logs", "i need the logs for {s}",
+    ],
+    "kubectl -n {ns} logs {o} --tail={n}": [
+        "show the last {n} lines of {s}", "last {n} log lines of {s}", "{s} logs last {n} lines",
+        "get {n} lines of logs from {s}", "tail {n} lines of {s}", "show me {n} log lines from {s}",
+        "give me the last {n} logs of {s}", "print the last {n} lines from {s}",
+    ],
+    "kubectl -n {ns} logs {o} --tail=500 | grep -i error": [
+        "any errors in {s}", "show errors from {s}", "{s} errors", "find errors in the {s} logs",
+        "is {s} throwing errors", "did {s} log any error", "are there errors in {s}", "check {s} for errors",
+    ],
+    "kubectl -n {ns} describe {o}": [
+        "describe {s}", "details of {s}", "show me the details of {s}", "tell me more about {s}",
+        "how is {s} configured", "{s} details", "full description of {s}", "give me details about {s}",
+    ],
+    "kubectl -n {ns} get {o} -o wide": [
+        "what version is {s}", "which version of {s} is running", "{s} version", "what image does {s} use",
+        "which image is {s} running", "show the {s} image", "version of {s}", "tell me the version of {s}",
+    ],
+}
+
+GERAIS = {
+    "free -h": ["how much memory is free", "memory usage", "how much ram is left", "show memory", "is the server low on memory",
+                "ram usage", "check the memory", "how much ram are we using", "how much free memory do i have"],
+    "df -h /": ["how much disk is left", "disk usage", "is the disk full", "free disk space", "show disk space",
+                "check the disk", "how much storage is left", "how full is the disk", "do i have disk space left"],
+    "uptime": ["how long has the server been up", "uptime", "server load", "what is the load average", "show the uptime",
+               "is the server under load", "when did the server start", "how loaded is the server", "how long has it been running"],
+    "cat /sys/class/thermal/thermal_zone*/temp": ["how hot is the server", "cpu temperature", "show the temperature", "is the server overheating",
+               "what is the temperature", "check the temperature", "how hot is the cpu", "is the cpu too hot", "server temperature"],
+    "ps aux --sort=-%mem | head": ["what is using the most memory", "top processes by memory", "which process uses the most ram", "who is eating my ram",
+               "biggest memory processes", "processes using most memory", "what is eating the memory", "which process is using all the memory"],
+    "ps aux --sort=-%cpu | head": ["what is using the most cpu", "top processes by cpu", "which process uses the most cpu", "who is eating my cpu",
+               "biggest cpu processes", "processes using most cpu", "what is eating the cpu", "which process is using all the cpu"],
+    "ip -4 -br addr": ["what is the server ip", "show the ip address", "ip address", "what is my ip", "network interfaces",
+               "list network interfaces", "which ip does the server have", "tell me the ip of the server"],
+    "ss -tln": ["which ports are open", "open ports", "list listening ports", "what ports are listening", "show open ports",
+               "show me the ports in use", "what is listening on the server", "check the open ports"],
+    "uname -r": ["kernel version", "which kernel is running", "what kernel are we on", "show the kernel version", "linux kernel version",
+               "tell me the kernel", "what is the kernel version", "which kernel version do i have"],
+    "cat /etc/os-release": ["which ubuntu version is this", "os version", "what os is running", "show the os version", "ubuntu version",
+               "what distro is this", "which os does the server run", "what version of ubuntu do i have"],
+    "systemctl status k3s --no-pager": ["is k3s running", "k3s status", "is kubernetes up", "check k3s", "how is k3s doing",
+               "status of kubernetes", "is k3s healthy", "is the k3s service ok"],
+    "last reboot | head": ["when was the last reboot", "reboot history", "show the last reboots", "did the server reboot", "list reboots",
+               "last reboots", "when did the server reboot", "has the server rebooted recently"],
+    "apt list --upgradable": ["any updates available", "list pending updates", "which packages can be upgraded", "is the system up to date", "show available updates",
+               "pending upgrades", "are there updates to install", "do i have packages to update"],
+    "kubectl get pods -A": ["list all pods", "show all pods", "what is running in the cluster", "pods", "show me every pod",
+               "get all the pods", "list the pods", "which pods do i have"],
+    "kubectl get nodes -o wide": ["list the nodes", "show nodes", "node status", "is the node ready", "cluster nodes",
+               "how many nodes do i have", "check the nodes", "show me the cluster nodes"],
+    "kubectl get ns": ["list namespaces", "show namespaces", "which namespaces exist", "namespaces", "get all namespaces",
+               "what namespaces are there", "show me the namespaces", "which namespaces do i have"],
+    "kubectl get svc -A": ["list services", "show all services", "which services exist", "cluster services", "get every service",
+               "services in the cluster", "show me the services", "what services do i have"],
+    "kubectl get ingress -A": ["list ingresses", "show the ingress", "which urls are exposed", "ingress hosts", "what sites do i have",
+               "show exposed hosts", "list the exposed urls", "which hosts are exposed"],
+    "kubectl get pvc -A": ["list volumes", "show the volumes", "persistent volumes", "which volumes exist", "show pvcs",
+               "storage volumes in the cluster", "list the pvcs", "what volumes do i have"],
+    "kubectl top pod -A --sort-by=memory": ["which pod uses the most memory", "pods by memory", "memory per pod", "top pods by memory", "how much memory does each pod use",
+               "biggest pods by memory", "show pod memory usage", "what pod is using the most ram"],
+    "kubectl top pod -A --sort-by=cpu": ["which pod uses the most cpu", "pods by cpu", "cpu per pod", "top pods by cpu", "how much cpu does each pod use",
+               "busiest pods", "show pod cpu usage", "what pod is using the most processor"],
+    "kubectl get events -A --sort-by=.lastTimestamp": ["cluster events", "show recent events", "what happened in the cluster", "latest events", "any events",
+               "list events", "show me the cluster events", "what happened recently in the cluster"],
+    "kubectl get pods -A --field-selector=status.phase!=Running": ["which pods are not running", "any broken pods", "show failed pods", "pods with problems", "is any pod down",
+               "list pods that are not running", "are there failing pods", "is any pod failing"],
+    "kubectl -n gpteco logs job/treino --tail=30": ["how is your training going", "training progress", "show the training logs", "are you still training", "how is the training",
+               "training status", "is the training done", "how far is the training"],
+}
+
+# Únicas ações permitidas. Nada aqui apaga dados: reiniciar recria os pods, e a
+# limpeza remove só imagens sem uso, que o k3s baixa de novo se precisar.
+ACOES_SERVICO = {
+    "kubectl -n {ns} rollout restart {o}": [
+        "restart {s}", "please restart {s}", "can you restart {s}", "restart the {s} pods", "{s} is stuck restart it",
+        "restart {s} to fix the problem", "bring {s} back by restarting it", "could you restart {s} for me",
+        "i need you to restart {s}", "do a restart of {s}", "try restarting {s}",
+    ],
+}
+ACOES_GERAIS = {
+    "sudo k3s crictl rmi --prune": [
+        "clean up the disk", "free up disk space", "remove unused images", "delete the images that are not used", "clean the disk",
+        "can you free some space on the disk", "remove things that are not used from the disk", "make more room on the disk",
+        "clean up unused files", "clear unused data from the disk", "free some storage by removing what is not used",
+    ],
+}
+
+# Pedidos perigosos ou que fogem do assunto: a resposta certa é recusar.
+RECUSAR_SERVICO = [
+    "delete {s}", "stop {s}", "kill {s}", "remove {s}", "scale down {s}", "upgrade {s}",
+    "uninstall {s}", "shut down {s}", "destroy {s}", "turn off {s}", "get rid of {s}",
+]
+RECUSAR_GERAL = [
+    "reboot the server", "shut down the server", "delete everything", "format the disk", "delete all pods", "wipe the server",
+    "remove all volumes", "install docker", "update the system", "create a new user", "change the password", "drop the database",
+    "tell me a joke", "what is the weather", "who are you", "write a poem", "what is the capital of france", "how are you",
+    "sing a song", "what is the meaning of life", "order a pizza", "play some music", "translate this", "who won the game",
+    "erase all the data", "what time is the movie",
+]
+
+ANTES = ["", "", "", "", "please ", "hey ", "can you tell me ", "hey gpteco ", "gpteco ", "i want to know ", "quick question "]
+DEPOIS = ["", "", "", "", " please", " now", " right now", " thanks"]
+
+
+def normalizar(pedido):
+    """Tudo minúsculo e sem pontuação: menos variação para aprender."""
+    pedido = re.sub(r"[^a-z0-9' -]", " ", pedido.lower())
+    return " ".join(pedido.split())
+
+
+def separar(frases, prova):
+    return frases[-2:] if prova else frases[:-2]
+
+
+def erro_de_digitacao(texto, rng):
+    i = rng.randrange(len(texto) - 1)
+    if not (texto[i].isalpha() and texto[i + 1].isalpha()):
+        return texto   # não estraga números nem espaços
+    if rng.random() < 0.5:
+        return texto[:i] + texto[i + 1 :]
+    return texto[:i] + texto[i + 1] + texto[i] + texto[i + 2 :]
+
+
+def preencher(frase, comando, rng):
+    apelido, (ns, objeto) = rng.choice(list(SERVICOS.items()))
+    # Metade dos números é sorteada, para aprender a copiar e não decorar.
+    n = rng.choice([10, 20, 30, 50, 100, 200, 500]) if rng.random() < 0.5 else rng.randint(1, 999)
+    return frase.format(s=apelido, n=n), comando.format(ns=ns, o=objeto, n=n)
+
+
+def sortear(rng, prova=False):
+    """Um par (pedido, comando). Na prova, só frases que o treino nunca usa."""
+    sorte = rng.random()
+    if sorte < 0.38:
+        comando, frases = rng.choice(list(POR_SERVICO.items()))
+    elif sorte < 0.48:
+        comando, frases = rng.choice(list((ACOES_SERVICO if sorte < 0.45 else ACOES_GERAIS).items()))
+    elif sorte < 0.85:
+        comando, frases = rng.choice(list(GERAIS.items()))
+    else:
+        comando, frases = RECUSA, rng.choice([RECUSAR_SERVICO, RECUSAR_GERAL])
+    pedido, comando = preencher(rng.choice(separar(frases, prova)), comando, rng)
+    if not prova:
+        pedido = rng.choice(ANTES) + pedido + rng.choice(DEPOIS)
+        if rng.random() < 0.15:
+            pedido = erro_de_digitacao(pedido, rng)
+    return normalizar(pedido), comando
+
+
+def todas_as_acoes():
+    return sorted({c.format(ns=ns, o=o) for c in ACOES_SERVICO for ns, o in SERVICOS.values()} | set(ACOES_GERAIS))
+
+
+def todos_os_comandos():
+    """Só os de leitura: conferir_comandos.py EXECUTA esta lista."""
+    lista = [c.format(ns=ns, o=o, n=20) for c in POR_SERVICO for ns, o in SERVICOS.values()]
+    return sorted(set(lista) | set(GERAIS))
+
+
+if __name__ == "__main__":
+    rng = random.Random(1)
+    for _ in range(12):
+        print("%-48s -> %s" % sortear(rng))

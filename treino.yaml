@@ -1,0 +1,63 @@
+# bibliotecas (só na 1ª vez) -> testes -> treino
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: treino
+spec:
+  backoffLimit: 3                # se cair, retoma do checkpoint
+  activeDeadlineSeconds: 43200   # 12 h
+  template:
+    metadata:
+      labels: {app: treino}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+    spec:
+      restartPolicy: Never
+      priorityClassName: treino
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, runAsUser: 1000, runAsGroup: 1000, fsGroup: 1000}
+      initContainers:
+        - name: bibliotecas
+          image: &img python:3.14-slim
+          command: [sh, -ec]
+          args:
+            - |
+              [ -f /projeto/libs-2.16.0/.pronto ] && exit 0
+              rm -rf /projeto/libs-2.16.0
+              pip install --no-cache-dir --target /projeto/libs-2.16.0 torch==2.16.0+cpu \
+                --index-url https://download.pytorch.org/whl/cpu
+              pip install --no-cache-dir --target /projeto/libs-2.16.0 prometheus-client==0.27.0
+              touch /projeto/libs-2.16.0/.pronto
+          env: [{name: HOME, value: /tmp}]
+          resources: &res
+            requests: {cpu: "1", memory: 768Mi}
+            limits: {cpu: "4", memory: 2Gi}
+          volumeMounts: &vol
+            - {name: codigo, mountPath: /codigo}
+            - {name: projeto, mountPath: /projeto}
+        - name: testes
+          image: *img
+          command: [sh, -ec, "cd /codigo; python -W ignore testes.py -v; python -W ignore testes_operador.py -v"]
+          env: &env
+            - {name: PYTHONPATH, value: /projeto/libs-2.16.0}
+            - {name: PYTHONDONTWRITEBYTECODE, value: "1"}
+            - {name: OMP_NUM_THREADS, value: "4"}
+            - {name: RODADA, value: operador-1}
+            - {name: PASSOS, value: "4000"}
+            - {name: LOTE, value: "64"}
+          resources: *res
+          volumeMounts: *vol
+      containers:
+        - name: treino
+          image: *img
+          command: [python, -W, ignore, /codigo/treinar_operador.py]   # treinar.py = ensaio com Machado
+          env: *env
+          ports: [{name: metrics, containerPort: 8000}]
+          resources: *res
+          volumeMounts: *vol
+      volumes:
+        - name: codigo
+          configMap: {name: codigo}
+        - name: projeto
+          persistentVolumeClaim: {claimName: projeto}

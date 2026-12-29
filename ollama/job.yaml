@@ -1,0 +1,25 @@
+apiVersion: batch/v1
+kind: Job
+metadata: {name: frases, namespace: ollama}
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 14400
+  template:
+    spec:
+      restartPolicy: Never
+      priorityClassName: treino
+      automountServiceAccountToken: false
+      containers:
+        - name: frases
+          image: python:3.14-slim
+          command: [python, -u, /codigo/gerar_frases.py]
+          env: [{name: PYTHONDONTWRITEBYTECODE, value: "1"}]
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {cpu: 500m, memory: 128Mi}
+          volumeMounts:
+            - {name: codigo, mountPath: /codigo}
+            - {name: dados, mountPath: /dados}
+      volumes:
+        - {name: codigo, configMap: {name: codigo}}
+        - {name: dados, persistentVolumeClaim: {claimName: dados}}

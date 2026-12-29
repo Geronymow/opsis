@@ -1,0 +1,49 @@
+# TEMPORÁRIO: só para criar variações das frases de treino. Remover tudo:
+#   kubectl delete namespace ollama
+---
+apiVersion: v1
+kind: Namespace
+metadata: {name: ollama}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: dados, namespace: ollama}
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources: {requests: {storage: 8Gi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: ollama, namespace: ollama}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: ollama}}
+  template:
+    metadata: {labels: {app: ollama}}
+    spec:
+      priorityClassName: treino
+      automountServiceAccountToken: false
+      containers:
+        - name: ollama
+          image: ollama/ollama:0.40.26
+          env:
+            - {name: OLLAMA_MODELS, value: /dados/modelos}
+            - {name: OLLAMA_NUM_PARALLEL, value: "1"}
+            - {name: OLLAMA_CONTEXT_LENGTH, value: "2048"}
+            - {name: OLLAMA_KEEP_ALIVE, value: 2m}
+          ports: [{name: http, containerPort: 11434}]
+          readinessProbe: {httpGet: {path: /, port: http}}
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: "4", memory: 4Gi}
+          volumeMounts: [{name: dados, mountPath: /dados}]
+      volumes: [{name: dados, persistentVolumeClaim: {claimName: dados}}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: ollama, namespace: ollama}
+spec:
+  selector: {app: ollama}
+  ports: [{port: 11434, targetPort: http}]
