@@ -26,7 +26,6 @@ It runs entirely on `ubuntu-server` (k3s, 4 cores, 7 GB of RAM, no GPU).
 | `src/test_*.py` | run before every training; if they fail, it does not start |
 | `src/check_commands.py` | runs the read-only commands on the server to validate them |
 | `src/tokenizer.py` | turns characters into numbers and back |
-| `ollama/` | temporary helper: creates variations of the training phrases |
 
 ## Usage (on the server, in `~/homelab/apps/opsis`)
 
