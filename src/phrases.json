@@ -13,8 +13,7 @@
   "Is {s} still running without interruptions?",
   "What is the status of {s} to confirm its operation?",
   "Could you let me know if {s} is functioning properly?",
-  "Are you able to confirm {s} is active and running?",
-  "How is {s} doing right now?"
+  "Are you able to confirm {s} is active and running?"
  ],
  "kubectl -n {ns} logs {o} --tail=50": [
   "Could you please display the logs for {s}?",
