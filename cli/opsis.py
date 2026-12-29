@@ -30,7 +30,6 @@ LOGO = """\
 ██║   ██║██╔═══╝ ╚════██║██║╚════██║
 ╚██████╔╝██║     ███████║██║███████║
  ╚═════╝ ╚═╝     ╚══════╝╚═╝╚══════╝"""
-SHADES = (51, 45, 39, 33, 27, 21)   # cyan to blue
 HELP = """Ask in English, one thing at a time. Examples:
   Is Grafana ok?
   How much memory is available?
@@ -199,8 +198,8 @@ def main():
         sys.exit("The Opsis model is not running. Check it with: kubectl -n opsis get pods")
     history = History()
     print()
-    for line, shade in zip(LOGO.splitlines(), SHADES):
-        print("  " + paint(line, f"38;5;{shade}"))
+    for line in LOGO.splitlines():
+        print("  " + paint(line, "1;97"))   # white, like the logo
     print("  Homelab Intelligence Agent")
     print(dim(f"  model {info['run']} · ask in English · /help · /exit") + "\n")
     while True:
