@@ -51,7 +51,7 @@ spec:
       containers:
         - name: training
           image: *img
-          command: [python, -W, ignore, /src/train_operator.py]   # train.py = warm-up with books
+          command: [python, -W, ignore, /src/train.py]
           env: *env
           ports: [{name: metrics, containerPort: 8000}]
           resources: *res

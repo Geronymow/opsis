@@ -5,8 +5,8 @@ import re
 import unittest
 
 from commands import REFUSAL, action_commands, read_commands, sample
-from data import Tokenizer
-from train_operator import CHARS, CONTEXT, IGNORE, build_batch
+from tokenizer import Tokenizer
+from train import CHARS, CONTEXT, IGNORE, build_batch
 
 READ_ONLY = re.compile(
     r"^(kubectl (-n \S+ )?(get|logs|describe|top) |free |df |uptime$|cat /(sys|etc/os-release)|ps aux|ip -4 -br addr$"

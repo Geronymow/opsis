@@ -92,12 +92,3 @@ class GPT(nn.Module):
             return logits, None
         # Loss: how surprised the model is by the character that actually came next.
         return logits, F.cross_entropy(logits.flatten(0, 1), targets.flatten())
-
-    @torch.no_grad()
-    def generate(self, ids, count, temperature=0.8):
-        """Predicts one character, appends it to the text and repeats."""
-        for _ in range(count):
-            logits, _ = self(ids[:, -self.cfg.context :])
-            probs = F.softmax(logits[:, -1] / temperature, dim=-1)
-            ids = torch.cat([ids, torch.multinomial(probs, 1)], dim=1)
-        return ids

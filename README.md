@@ -17,13 +17,13 @@ It runs entirely on `ubuntu-server` (k3s, 4 cores, 7 GB of RAM, no GPU).
 
 | File | Role |
 |---|---|
-| `src/model.py` | the GPT: attention, blocks, generation |
+| `src/model.py` | the GPT: attention and blocks |
 | `src/commands.py` | generates the "request -> command" pairs |
-| `src/train_operator.py` | operator training and exam |
+| `src/train.py` | training and exam |
 | `src/ask.py` | answers a request |
 | `src/test_*.py` | run before every training; if they fail, it does not start |
 | `src/check_commands.py` | runs the read-only commands on the server to validate them |
-| `src/data.py`, `train.py`, `generate.py` | initial warm-up with books by Machado de Assis |
+| `src/tokenizer.py` | turns characters into numbers and back |
 | `ollama/` | temporary helper: creates variations of the training phrases |
 
 ## Usage (on the server, in `~/homelab/apps/opsis`)

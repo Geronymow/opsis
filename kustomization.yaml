@@ -6,12 +6,10 @@ configMapGenerator:
   - name: src
     options: {disableNameSuffixHash: true}
     files:
-      - src/data.py
+      - src/tokenizer.py
       - src/model.py
       - src/train.py
-      - src/generate.py
       - src/commands.py
-      - src/train_operator.py
       - src/ask.py
       - src/test_model.py
       - src/test_operator.py

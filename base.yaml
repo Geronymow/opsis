@@ -25,7 +25,7 @@ value: -10
 preemptionPolicy: Never
 description: AI trainings; may be interrupted.
 ---
-# Books, libraries and checkpoints.
+# Libraries and checkpoints.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:

@@ -5,8 +5,8 @@ import unittest
 
 import torch
 
-from data import Tokenizer, sample_batch
 from model import GPT, Config
+from tokenizer import Tokenizer
 
 CFG = dict(context=16, layers=2, heads=2, dim=32, dropout=0.0)
 
@@ -16,12 +16,8 @@ class ModelTests(unittest.TestCase):
         torch.manual_seed(0)
 
     def test_tokenizer_round_trip(self):
-        tok = Tokenizer.build("olá, ação!", min_count=1)
-        self.assertEqual(tok.decode(tok.encode("ação, olá!")), "ação, olá!")
-
-    def test_target_is_the_next_one(self):
-        x, y = sample_batch(torch.arange(100), 8, 16)
-        self.assertTrue(torch.equal(x + 1, y))
+        tok = Tokenizer("\n abcdefghijklmnopqrstuvwxyz")
+        self.assertEqual(tok.decode(tok.encode("is grafana up\n")), "is grafana up\n")
 
     def test_cannot_see_the_future(self):
         model = GPT(Config(vocab=10, **CFG)).eval()
@@ -38,11 +34,12 @@ class ModelTests(unittest.TestCase):
         self.assertAlmostEqual(GPT(Config(vocab=50, **CFG))(x, x)[1].item(), math.log(50), delta=0.3)
 
     def test_can_learn(self):
-        ids = torch.arange(10).repeat(50)
+        ids = torch.arange(10).repeat(4)   # 0 1 2 ... 9 0 1 2 ...
         model = GPT(Config(vocab=10, **CFG))
         opt = torch.optim.AdamW(model.parameters(), lr=3e-3)
         for _ in range(150):
-            loss = model(*sample_batch(ids, 16, 16))[1]
+            chunks = torch.stack([ids[s : s + 17] for s in torch.randint(10, (16,)).tolist()])
+            loss = model(chunks[:, :-1], chunks[:, 1:])[1]
             opt.zero_grad()
             loss.backward()
             opt.step()

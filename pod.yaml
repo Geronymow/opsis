@@ -14,7 +14,6 @@ spec:
         - {name: PYTHONPATH, value: /data/libs-2.16.0}
         - {name: PYTHONDONTWRITEBYTECODE, value: "1"}
         - {name: OMP_NUM_THREADS, value: "1"}
-        - {name: TEMPERATURE, value: "@TEMPERATURE@"}
       resources:
         requests: {cpu: 100m, memory: 256Mi}
         limits: {cpu: "1", memory: 768Mi}
