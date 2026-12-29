@@ -21,7 +21,7 @@ It runs entirely on `ubuntu-server` (k3s, 4 cores, 7 GB of RAM, no GPU).
 |---|---|
 | `src/model.py` | the GPT: attention and blocks |
 | `src/commands.py` | generates the "request -> command" pairs |
-| `src/phrases.json` | formal ways of asking, written by Ollama and reviewed |
+| `src/phrases.json` | formal ways of asking; the first ones were paraphrased by a local model (Ollama, since removed), all were reviewed by hand |
 | `src/train.py` | training and exam |
 | `src/corpus.py` | builds the English text read before the task (pre-training) |
 | `src/ask.py` | answers a request |

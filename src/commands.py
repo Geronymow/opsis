@@ -4,7 +4,8 @@ Almost everything is read-only. The exceptions are in the *_ACTIONS tables: a cl
 list, always to be confirmed by a human before running.
 
 Each intent has two sources of phrases: the short ones written here and the formal
-ones in phrases.json (written by Ollama, reviewed by a human). The last ones of each
+ones in phrases.json (the first ones paraphrased by Ollama, which is no longer used; all
+reviewed by a human). The last ones of each
 list never go into training: they are the exam. To teach something new, add a line.
 """
 
