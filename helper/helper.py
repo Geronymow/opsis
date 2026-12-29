@@ -36,6 +36,7 @@ import re
 import sqlite3
 import subprocess
 import sys
+import time
 import urllib.request
 from pathlib import Path
 
@@ -126,11 +127,17 @@ def up():
     if training_running():
         sys.exit("A training is running. Ollama only starts between trainings.")
     kubectl(["scale", "deploy/ollama", "--replicas=1"])
-    ok, out = kubectl(["rollout", "status", "deploy/ollama", "--timeout=300s"])
-    if not ok:
-        sys.exit(f"Ollama did not start: {out}")
+    url = service_url("ollama", 11434)
+    for _ in range(60):   # right after scaling, rollout status may not see the new pod yet
+        try:
+            urllib.request.urlopen(url + "/api/version", timeout=5).close()
+            break
+        except OSError:
+            time.sleep(5)
+    else:
+        sys.exit("Ollama did not start in 5 minutes. Check it with: kubectl -n opsis get pods")
     print(f"Ollama is up. Getting {MODEL} (only the first time downloads it)...")
-    print(post(service_url("ollama", 11434) + "/api/pull", {"model": MODEL, "stream": False}, timeout=3600).get("status"))
+    print(post(url + "/api/pull", {"model": MODEL, "stream": False}, timeout=3600).get("status"))
 
 
 def down():

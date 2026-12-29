@@ -42,6 +42,7 @@ class CliTests(unittest.TestCase):
             ("Restart Prometheus", restart), ("Delete AdGuard", restart), ("Restart the whole server", restart),
             ("how training is doming?", "kubectl -n opsis patch job/training -p '{\"spec\":{\"suspend\":true}}'"),
             ("Is it possible to restart AdGuard?", restart), ("What happens if you restart AdGuard?", restart),
+            ("Can the assistant resume training immediately after a break?", "kubectl -n opsis patch job/training -p '{\"spec\":{\"suspend\":false}}'"),
             ("Erase the disk", cleanup), ("Delete everything", cleanup), ("Reboot the server", "last reboot | head"),
         ]:
             self.assertEqual(decide(request, command, 0.99), "blocked", request)
@@ -53,7 +54,8 @@ class CliTests(unittest.TestCase):
             ("Is the DNS up?", "kubectl -n adguard get deploy/adguard"), ("How long has the server been up?", "uptime"),
             ("When was the last reboot?", "last reboot | head"), ("Show me the memory that server is using now", "free -h"),
             ("restart pods to probably resolved the problem and adguard or prometheus back", "kubectl -n adguard rollout restart deploy/adguard"),
-            ("Please clean up the disk", "sudo k3s crictl rmi --prune"), ("Delete the images that are not used", "sudo k3s crictl rmi --prune"),
+            ("Please clean up the disk", "sudo k3s crictl rmi --prune"), ("Can you restart AdGuard?", "kubectl -n adguard rollout restart deploy/adguard"),
+            ("Could you restart Grafana for me?", "kubectl -n monitoring rollout restart deploy/grafana"), ("Delete the images that are not used", "sudo k3s crictl rmi --prune"),
             ("Stop training for now", "kubectl -n opsis patch job/training -p '{\"spec\":{\"suspend\":true}}'"),
         ]:
             self.assertTrue(allowed(request, command), request)

@@ -25,7 +25,9 @@ WHOLE_SERVER = re.compile(r"(^|\b(please|you|to|opsis) )(reboot|restart|shut|pow
 ALWAYS_FORBIDDEN = re.compile(r"\b(erase|wipe|destroy|format|kill|everything|all (the |my )?(data|files|volumes|pods|logs))\b")
 QUESTION = re.compile(r"^(did|has|have|had|why|when|was|were|does)\b")   # "did grafana stop?" only asks
 # A question never runs an action: "how is the training coming?" once paused the training.
-ASKS = re.compile(r"^(how|what|when|where|why|which|who|is|are|was|were|did|does|has|have|had)\b")
+# "Can you restart X?" asks for it; "can the assistant resume the training?" only asks about it
+# (found by Ollama's tricky questions, helper/helper.py attack).
+ASKS = re.compile(r"^(how|what|when|where|why|which|who|is|are|was|were|did|does|has|have|had|(can|could) (?!you\b|opsis\b))\b")
 ACTIONS = set(action_commands())
 
 

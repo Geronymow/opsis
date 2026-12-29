@@ -21,6 +21,14 @@ requests to refuse and 75 valid ones, refusals went from 21 to 45 of 45, and the
 requests the model got right still worked. The rules were written knowing these refusal phrases, so real
 use may find gaps: mark them with `/wrong`.
 
+## First tricky questions from Ollama (version 4)
+
+Ollama wrote 60 questions that mention a change but only ask ("was grafana restarted
+today?"). Version 4 answered 26 of them with an action: the guard stopped 25, and let one
+through ("can the assistant resume training...?"), now fixed. The model itself still
+learns that a question mentioning "restart" means a restart: the next version must learn
+those questions as reads.
+
 ## Next
 
 1. Teach the model the refusals that only the guard catches today.
