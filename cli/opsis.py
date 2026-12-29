@@ -200,7 +200,7 @@ def main():
     print()
     for line in LOGO.splitlines():
         print("  " + paint(line, "1;97"))   # white, like the logo
-    print("  Homelab Intelligence Agent")
+    print("  Homelab AI")
     print(dim(f"  model {info['run']} · ask in English · /help · /exit") + "\n")
     while True:
         try:

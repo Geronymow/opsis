@@ -1,6 +1,6 @@
 ![Opsis](assets/logo.jpeg)
 
-# OPSIS — Homelab Intelligence Agent
+# OPSIS — Homelab AI
 
 A small GPT, written and trained from scratch, with no pretrained weights. It takes a
 request in English and suggests the command to operate my home server:
