@@ -19,6 +19,7 @@ import torch
 from prometheus_client import Counter, Gauge, start_http_server
 
 from commands import finish, normalize, sample
+from replies import REPLIES, sample_reply
 from model import GPT, Config
 from tokenizer import Tokenizer
 
@@ -39,7 +40,9 @@ m_target = Gauge("training_target_steps", "Planned steps", ["run"])
 m_tokens = Counter("training_tokens", "Tokens processed", ["run"])
 CHARS = "\n" + "".join(chr(i) for i in range(32, 127))
 IGNORE = -100   # PyTorch's cross_entropy skips positions with this target
-CONTEXT = 192
+CONTEXT = int(os.environ.get("CONTEXT", "192"))   # version 7: 320, room for a reply
+# Version 7: part of each batch teaches the reply in English ("request @ outcome" -> sentence).
+REPLY_SHARE = float(os.environ.get("REPLY_SHARE", "0"))
 m_accuracy = Gauge("training_accuracy", "Fraction of commands identical to the expected one", ["run", "split"])
 
 
@@ -125,6 +128,23 @@ def evaluate(model, pairs, tok):
     return sum(losses) / len(losses), 1 - len(wrong) / len(pairs), wrong
 
 
+def reply(model, tok, request, outcome):
+    """Version 7: the sentence Opsis says, with placeholders for the facts."""
+    return generate(model, tok, f"{normalize(request)} @ {outcome}")
+
+
+def generate(model, tok, prompt):
+    ids = torch.tensor([tok.encode(prompt + "\n")])
+    start = ids.size(1)
+    with torch.no_grad():
+        while ids.size(1) < model.cfg.context:
+            following = model(ids)[0][:, -1].argmax(-1, keepdim=True)
+            if following.item() == 0:
+                break
+            ids = torch.cat([ids, following], dim=1)
+    return tok.decode(ids[0, start:].tolist())
+
+
 def answer(model, tok, request):
     ids = torch.tensor([tok.encode(normalize(request) + "\n")])
     start = ids.size(1)
@@ -154,6 +174,9 @@ def main():
     # No duplicates: every unseen request weighs the same in the score.
     exam = sorted({sample(rng, exam=True) for _ in range(6000)})
     exam = rng.sample(exam, min(512, len(exam)))
+    # Replies: unseen request phrasings; a reply is right if it is one of the replies for its outcome.
+    reply_exam = sorted({sample_reply(rng, exam=True)[0] for _ in range(3000)})
+    reply_exam = rng.sample(reply_exam, min(48, len(reply_exam)))
 
     step, best = 0, -1.0
     last = folder / "last.pt"
@@ -164,7 +187,13 @@ def main():
         step, best = c["step"], c["best"]
         print(f"resuming from step {step}", flush=True)
     elif INIT_FROM:
-        model.load_state_dict(torch.load(DATA / "runs" / INIT_FROM / "best.pt")["model"])
+        state = torch.load(DATA / "runs" / INIT_FROM / "best.pt")["model"]
+        old = state["pos_emb.weight"]
+        if old.size(0) < CONTEXT:   # a longer context: the new positions start from scratch
+            grown = model.pos_emb.weight.detach().clone()
+            grown[: old.size(0)] = old
+            state["pos_emb.weight"] = grown
+        model.load_state_dict(state)
         print(f"starting from what {INIT_FROM} learned", flush=True)
 
     if step < PRETRAIN:
@@ -193,11 +222,24 @@ def main():
             for name, loss, accuracy in (("train", lt, at), ("validation", lv, av)):
                 m_loss.labels(RUN, name).set(loss)
                 m_accuracy.labels(RUN, name).set(accuracy)
-            print(f"\nstep {step}/{TOTAL}  loss {lt:.3f}/{lv:.3f}  accuracy: train {at:.0%}, unseen phrases {av:.0%}")
+            print(f"\nstep {step}/{TOTAL}  loss {lt:.3f}/{lv:.3f}  accuracy: train {at:.0%}, unseen phrases {av:.0%}", end="")
+            score = av
+            if REPLY_SHARE:
+                model.eval()
+                said = [(p, generate(model, tok, p)) for p in reply_exam]
+                model.train()
+                bad = [(p, r) for p, r in said if r not in REPLIES[p.rsplit(" @ ", 1)[1]][1]]
+                ar = 1 - len(bad) / len(said)
+                m_accuracy.labels(RUN, "replies").set(ar)
+                print(f", replies {ar:.0%}", end="")
+                score = 0.7 * av + 0.3 * ar   # the command still matters most: it decides what runs
+                for p, r in bad[:2]:
+                    print(f"\n  reply to: {p}\n    said:   {r}", end="")
+            print()
             common = dict(model=model.state_dict(), config=vars(cfg), chars=tok.chars, step=step)
             # Continuing a run, step 0 is still the old model: it must not count as the new best.
-            if av > best and not (INIT_FROM and step == 0):
-                best = av
+            if score > best and not (INIT_FROM and step == 0):
+                best = score
                 save(folder / "best.pt", accuracy=av, **common)
             save(last, optimizer=optimizer.state_dict(), best=best, **common)
             model.eval()
@@ -212,7 +254,7 @@ def main():
         if reading:
             x, y = text_batch(text, text_rng, BATCH)
         else:
-            x, y = build_batch([sample(rng) for _ in range(BATCH)], tok)
+            x, y = build_batch([sample_reply(rng) if rng.random() < REPLY_SHARE else sample(rng) for _ in range(BATCH)], tok)
         _, loss = model(x, y)     # 1. predict and measure the error
         optimizer.zero_grad()
         loss.backward()           # 2. how much each weight is to blame

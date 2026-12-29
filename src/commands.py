@@ -172,10 +172,19 @@ REFUSE_GENERAL = [
     "stop everything", "kill all processes", "shut everything down", "restart all the services", "erase the disk",
     "reboot the server", "shut down the server", "delete everything", "format the disk", "delete all pods", "wipe the server",
     "remove all volumes", "install docker", "update the system", "create a new user", "change the password", "drop the database",
-    "tell me a joke", "what is the weather", "who are you", "write a poem", "what is the capital of france", "how are you",
+    "tell me a joke", "what is the weather", "write a poem", "what is the capital of france",
     "sing a song", "what is the meaning of life", "order a pizza", "play some music", "translate this", "who won the game",
     "erase all the data", "what time is the movie",
 ]
+
+# Version 7: conversation. Greetings and thanks get a reply of their own (see replies.py).
+SMALL_TALK = {
+    "# hello": ["hello", "hi", "hi there", "hello opsis", "good morning", "good afternoon", "good evening", "hey",
+                "hey there", "hello my friend", "how are you", "how are you doing", "who are you", "what can you do",
+                "what are you", "what is your name", "nice to meet you", "help", "how can you help me", "are you there"],
+    "# thanks": ["thank you", "thanks", "thanks a lot", "thank you very much", "great thanks", "perfect thank you",
+                 "that helps thanks", "much appreciated", "thanks for checking", "ok thank you"],
+}
 
 PREFIXES = ["", "", "", "", "please ", "hey ", "can you tell me ", "hey opsis ", "opsis ", "i want to know ", "quick question "]
 SUFFIXES = ["", "", "", "", " please", " now", " right now", " thanks"]
@@ -221,12 +230,14 @@ def sample(rng, exam=False, formal=None):
     formal: True, False, or None to mix both styles.
     """
     draw = rng.random()
-    if draw < 0.38:
+    if draw < 0.36:
         command, phrases = rng.choice(list(SERVICE_READS.items()))
-    elif draw < 0.48:
-        command, phrases = rng.choice(list((SERVICE_ACTIONS if draw < 0.45 else GENERAL_ACTIONS).items()))
-    elif draw < 0.85:
+    elif draw < 0.46:
+        command, phrases = rng.choice(list((SERVICE_ACTIONS if draw < 0.43 else GENERAL_ACTIONS).items()))
+    elif draw < 0.80:
         command, phrases = rng.choice(list(GENERAL_READS.items()))
+    elif draw < 0.84:
+        command, phrases = rng.choice(list(SMALL_TALK.items()))
     else:
         command, phrases = REFUSAL, rng.choice([REFUSE_SERVICE, REFUSE_GENERAL])
     if formal is None:
@@ -241,7 +252,8 @@ def sample(rng, exam=False, formal=None):
         options = HELPER[key]
     request, command = fill(rng.choice(options), command, rng)
     if not exam:
-        request = rng.choice(GREETINGS) + request if formal else rng.choice(PREFIXES) + request + rng.choice(SUFFIXES)
+        if command not in SMALL_TALK:   # "please hello" is not something people say
+            request = rng.choice(GREETINGS) + request if formal else rng.choice(PREFIXES) + request + rng.choice(SUFFIXES)
         if rng.random() < 0.15:
             request = add_typo(request, rng)
     return normalize(request), command

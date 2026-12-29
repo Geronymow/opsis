@@ -43,14 +43,16 @@ spec:
             - {name: PYTHONPATH, value: /data/libs-2.16.0}
             - {name: PYTHONDONTWRITEBYTECODE, value: "1"}
             - {name: OMP_NUM_THREADS, value: "4"}
-            - {name: RUN, value: operator-6}
-            # Version 6 continues from version 4 (which already read the English text) to fix
-            # its habits: Ollama's phrases (30% of the formal ones) and contrast phrases
-            # ("was X restarted?" is a read, "I need X restarted" an action). Smaller steps: it only adjusts.
+            - {name: RUN, value: operator-7}
+            # Version 7: Opsis talks. Part of each batch teaches the reply in formal English
+            # (see replies.py), and the context grows to 320 characters to fit it. Continues
+            # from version 4, which already knows English and the commands.
             - {name: INIT_FROM, value: operator-4}
             - {name: PRETRAIN_STEPS, value: "0"}
-            - {name: STEPS, value: "2500"}
-            - {name: LR, value: "5e-4"}
+            - {name: STEPS, value: "4000"}
+            - {name: LR, value: "7e-4"}
+            - {name: CONTEXT, value: "320"}
+            - {name: REPLY_SHARE, value: "0.4"}
             - {name: BATCH, value: "64"}
           resources: *res
           volumeMounts: *vol

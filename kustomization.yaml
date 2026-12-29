@@ -12,6 +12,7 @@ configMapGenerator:
       - src/phrases.json
       - src/helper_phrases.json
       - src/commands.py
+      - src/replies.py
       - src/ask.py
       - src/corpus.py
       - src/server.py

@@ -4,10 +4,11 @@ import random
 import re
 import unittest
 
-from commands import (FORMAL, GENERAL_ACTIONS, GENERAL_READS, HELPER, REFUSAL, REFUSE_GENERAL, REFUSE_SERVICE, SERVICE_ACTIONS, SERVICE_READS, action_commands,
+from commands import (SMALL_TALK, FORMAL, GENERAL_ACTIONS, GENERAL_READS, HELPER, REFUSAL, REFUSE_GENERAL, REFUSE_SERVICE, SERVICE_ACTIONS, SERVICE_READS, action_commands,
                       finish, normalize, read_commands, sample, split)
 from tokenizer import Tokenizer
-from train import CHARS, CONTEXT, IGNORE, build_batch
+from replies import OUTCOMES, REPLIES, outcome_of, placeholders, sample_reply
+from train import CHARS, CONTEXT, IGNORE, REPLY_SHARE, build_batch
 
 READ_ONLY = re.compile(
     r"^(kubectl (-n \S+ )?(get|logs|describe|top) |free |df |uptime$|cat /(sys|etc/os-release)|ps aux|ip -4 -br addr$"
@@ -32,7 +33,7 @@ class OperatorTests(unittest.TestCase):
 
     def test_every_sampled_command_is_listed(self):
         rng = random.Random(3)
-        allowed = {re.sub(r"--tail=(\d+|\{n\})", "--tail=N", c) for c in read_commands() + action_commands() + [REFUSAL]}
+        allowed = {re.sub(r"--tail=(\d+|\{n\})", "--tail=N", c) for c in read_commands() + action_commands() + [REFUSAL, *SMALL_TALK]}
         for i in range(30000):
             self.assertIn(re.sub(r"--tail=(\d+|\{n\})", "--tail=N", sample(rng, exam=i % 2 == 0)[1]), allowed)
 
@@ -60,6 +61,24 @@ class OperatorTests(unittest.TestCase):
                 self.assertEqual(owner.get(key(phrase), command), command, phrase)
                 self.assertEqual("{s}" in phrase, per_service, phrase)
                 self.assertEqual("{n}" in phrase, "{n}" in command, phrase)
+
+    def test_every_command_has_replies(self):
+        """Version 7: each command knows its outcomes, and each reply uses only its own placeholders."""
+        rng = random.Random(5)
+        for _ in range(20000):
+            self.assertIsNotNone(outcome_of(sample(rng)[1]))
+        for outcome, (allowed, replies) in REPLIES.items():
+            for text in replies:
+                self.assertLessEqual(placeholders(text), set(allowed.split()), text)
+                self.assertTrue(text.isascii() and text == text.strip() and text[-1] in ".:?!", text)
+        used = {o for outcomes in OUTCOMES.values() for o in outcomes} | {"error"}
+        self.assertEqual(used, set(REPLIES))
+
+    def test_replies_fit_in_the_context(self):
+        if not REPLY_SHARE:
+            self.skipTest("this run does not teach replies")
+        rng = random.Random(0)
+        self.assertLessEqual(max(len(p) + len(r) + 2 for p, r in (sample_reply(rng) for _ in range(30000))), CONTEXT)
 
     def test_exam_does_not_leak_into_training(self):
         rng = random.Random(0)
