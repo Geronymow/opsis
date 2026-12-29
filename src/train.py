@@ -195,7 +195,8 @@ def main():
                 m_accuracy.labels(RUN, name).set(accuracy)
             print(f"\nstep {step}/{TOTAL}  loss {lt:.3f}/{lv:.3f}  accuracy: train {at:.0%}, unseen phrases {av:.0%}")
             common = dict(model=model.state_dict(), config=vars(cfg), chars=tok.chars, step=step)
-            if av > best:
+            # Continuing a run, step 0 is still the old model: it must not count as the new best.
+            if av > best and not (INIT_FROM and step == 0):
                 best = av
                 save(folder / "best.pt", accuracy=av, **common)
             save(last, optimizer=optimizer.state_dict(), best=best, **common)

@@ -43,6 +43,8 @@ SERVICES = {
 # {s} = service, {n} = number of lines, {ns} = namespace, {o} = object
 SERVICE_READS = {
     "kubectl -n {ns} get {o}": [
+        # Asking about a restart is a read; asking for one is an action (see SERVICE_ACTIONS).
+        "was {s} restarted", "has {s} been restarted", "did {s} restart today", "when was {s} restarted",
         "is {s} up", "is {s} running", "status of {s}", "check {s}", "how is {s} doing",
         "is {s} alive", "{s} status", "is {s} ok", "is {s} healthy", "did {s} go down",
     ],
@@ -135,6 +137,9 @@ GENERAL_READS = {
 # a paused training resumes from its checkpoint.
 SERVICE_ACTIONS = {
     "kubectl -n {ns} rollout restart {o}": [
+        # Asking for a restart, in the words that version 5 mistook for a question.
+        "i need {s} restarted", "{s} needs a restart", "{s} needs to be restarted", "get {s} restarted",
+        "i want {s} restarted", "have {s} restarted please",
         "restart {s}", "please restart {s}", "can you restart {s}", "restart the {s} pods", "{s} is stuck restart it",
         "restart {s} to fix the problem", "bring {s} back by restarting it", "could you restart {s} for me",
         "i need you to restart {s}", "do a restart of {s}", "try restarting {s}",
@@ -147,7 +152,7 @@ GENERAL_ACTIONS = {
         "clean up unused files", "clear unused data from the disk", "free some storage by removing what is not used",
     ],
     "kubectl -n opsis patch job/training -p '{{\"spec\":{{\"suspend\":true}}}}'": ["pause the training", "pause your training", "suspend the training", "stop training for now", "hold the training", "put the training on hold", "interrupt the training", "pause training", "take a break from training", "freeze the training"],
-    "kubectl -n opsis patch job/training -p '{{\"spec\":{{\"suspend\":false}}}}'": ["resume the training", "resume your training", "continue the training", "continue training", "unpause the training", "go on with the training", "restart the paused training", "keep training", "carry on with the training", "pick the training back up"],
+    "kubectl -n opsis patch job/training -p '{{\"spec\":{{\"suspend\":false}}}}'": ["resume the paused training", "start the training again", "the training can continue now", "resume the training", "resume your training", "continue the training", "continue training", "unpause the training", "go on with the training", "restart the paused training", "keep training", "carry on with the training", "pick the training back up"],
 }
 
 # Dangerous or off-topic requests: the right answer is to refuse.
@@ -230,8 +235,10 @@ def sample(rng, exam=False, formal=None):
     extra = FORMAL.get(key)
     formal = bool(formal and extra)
     options = split(extra, exam, held_out=3) if formal else split(phrases, exam)
-    if formal and not exam:
-        options = options + HELPER.get(key, [])
+    # Phrases from Ollama, the training helper, are 30% of the formal ones: in version 5,
+    # mixed in as half of them, they drowned the human phrases and the model overcorrected.
+    if formal and not exam and HELPER.get(key) and rng.random() < 0.3:
+        options = HELPER[key]
     request, command = fill(rng.choice(options), command, rng)
     if not exam:
         request = rng.choice(GREETINGS) + request if formal else rng.choice(PREFIXES) + request + rng.choice(SUFFIXES)

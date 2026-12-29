@@ -16,5 +16,6 @@ configMapGenerator:
       - src/corpus.py
       - src/server.py
       - src/compare.py
+      - src/tricky.py
       - src/test_model.py
       - src/test_operator.py
