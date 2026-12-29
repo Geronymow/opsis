@@ -1,4 +1,4 @@
-![Opsis](assets/opsis.jpeg)
+![Opsis](assets/logo.jpeg)
 
 # OPSIS — Homelab Intelligence Agent
 

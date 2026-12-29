@@ -30,7 +30,7 @@ LOGO = """\
 ██║   ██║██╔═══╝ ╚════██║██║╚════██║
 ╚██████╔╝██║     ███████║██║███████║
  ╚═════╝ ╚═╝     ╚══════╝╚═╝╚══════╝"""
-SHADES = (51, 45, 39, 33, 27, 21)   # cyan to blue, like the logo
+SHADES = (51, 45, 39, 33, 27, 21)   # cyan to blue
 HELP = """Ask in English, one thing at a time. Examples:
   Is Grafana ok?
   How much memory is available?

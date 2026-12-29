@@ -1,6 +1,6 @@
 # Roadmap
 
-## Version 3 (data ready on this branch, not trained yet)
+## Version 3 (training)
 
 Results of version 2, on phrases it had never seen (`src/compare.py`):
 
@@ -24,12 +24,11 @@ What version 3 changes, and why:
 
 To train it:
 
-    git switch v3
     rsync -av --delete --exclude .git ./ ubuntu-server:homelab/apps/opsis/
     ssh ubuntu-server 'export KUBECONFIG=~/.kube/config; cd ~/homelab/apps/opsis && kubectl -n opsis delete job training && kubectl apply -k .'
 
 ## After that
 
-1. The `opsis` terminal (branch `cli`): real answers, confirmation before actions, history.
+1. Refuse meaningless requests: "banana airplane seventeen" was answered with the cluster events.
 2. Wrong answers marked with `/wrong` become training data for the next version.
 3. A fixed diagnosis script for pods in CrashLoopBackOff.
