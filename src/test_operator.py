@@ -37,7 +37,7 @@ class OperatorTests(unittest.TestCase):
             self.assertIn(re.sub(r"--tail=(\d+|\{n\})", "--tail=N", sample(rng, exam=i % 2 == 0)[1]), allowed)
 
     def test_formal_phrases_match_the_known_intents(self):
-        known = {*SERVICE_READS, *SERVICE_ACTIONS, *GENERAL_ACTIONS, *GENERAL_READS, "REFUSE_SERVICE"}
+        known = {*SERVICE_READS, *SERVICE_ACTIONS, *GENERAL_ACTIONS, *GENERAL_READS, "REFUSE_SERVICE", "REFUSE_GENERAL"}
         self.assertEqual(set(FORMAL), known)
         for command, phrases in FORMAL.items():
             per_service = "{o}" in command or command == "REFUSE_SERVICE"
