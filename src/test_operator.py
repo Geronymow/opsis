@@ -4,8 +4,8 @@ import random
 import re
 import unittest
 
-from commands import (FORMAL, GENERAL_ACTIONS, GENERAL_READS, REFUSAL, SERVICE_ACTIONS, SERVICE_READS, action_commands,
-                      finish, read_commands, sample)
+from commands import (FORMAL, GENERAL_ACTIONS, GENERAL_READS, HELPER, REFUSAL, REFUSE_GENERAL, REFUSE_SERVICE, SERVICE_ACTIONS, SERVICE_READS, action_commands,
+                      finish, normalize, read_commands, sample, split)
 from tokenizer import Tokenizer
 from train import CHARS, CONTEXT, IGNORE, build_batch
 
@@ -42,6 +42,22 @@ class OperatorTests(unittest.TestCase):
         for command, phrases in FORMAL.items():
             per_service = "{o}" in command or command == "REFUSE_SERVICE"
             for phrase in phrases:
+                self.assertEqual("{s}" in phrase, per_service, phrase)
+                self.assertEqual("{n}" in phrase, "{n}" in command, phrase)
+
+    def test_helper_phrases_stay_out_of_the_exam(self):
+        """Ollama's phrases (training only) never repeat an exam phrase or another intent's phrase."""
+        short = {**SERVICE_READS, **SERVICE_ACTIONS, **GENERAL_READS, **GENERAL_ACTIONS,
+                 "REFUSE_SERVICE": REFUSE_SERVICE, "REFUSE_GENERAL": REFUSE_GENERAL}
+        key = lambda p: normalize(p.replace("{s}", "SERVICE").replace("{n}", "NUMBER"))
+        exam = {key(p) for k in FORMAL for p in split(short[k], True) + split(FORMAL[k], True, held_out=3)}
+        owner = {key(p): k for k in FORMAL for p in short[k] + FORMAL[k]}
+        self.assertLessEqual(set(HELPER), set(FORMAL))
+        for command, phrases in HELPER.items():
+            per_service = "{o}" in command or command == "REFUSE_SERVICE"
+            for phrase in phrases:
+                self.assertNotIn(key(phrase), exam, phrase)
+                self.assertEqual(owner.get(key(phrase), command), command, phrase)
                 self.assertEqual("{s}" in phrase, per_service, phrase)
                 self.assertEqual("{n}" in phrase, "{n}" in command, phrase)
 

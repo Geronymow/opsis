@@ -25,4 +25,6 @@ use may find gaps: mark them with `/wrong`.
 
 1. Teach the model the refusals that only the guard catches today.
 2. Wrong answers marked with `/wrong` become training data for the next version.
+   Ollama, the training helper (`helper/helper.py`), proposes phrases, reviews the history
+   and tries tricky questions between trainings; actions always need a human's approval.
 3. A fixed diagnosis script for pods in CrashLoopBackOff.

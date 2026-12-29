@@ -8,7 +8,7 @@ forbidden. Otherwise the answer is "Sorry, I can't do that."
 import difflib
 import re
 
-from commands import FORMAL, GENERAL_ACTIONS, GENERAL_READS, SERVICES, action_commands, normalize
+from commands import FORMAL, GENERAL_ACTIONS, GENERAL_READS, HELPER, SERVICES, action_commands, normalize
 
 # Words that say nothing about the topic of a request.
 COMMON = set("""a about active all am an and any anything are as at available back be been by can check complete could current
@@ -42,7 +42,10 @@ def topic_table(pick=lambda phrases: phrases):
     table = {}
     for command, phrases in {**GENERAL_READS, **GENERAL_ACTIONS}.items():
         key = command.format() if command in GENERAL_ACTIONS else command
-        table[key] = topics(pick(phrases) + pick(FORMAL.get(command, [])))
+        # Phrases from Ollama, the training helper, widen the topics of reads only: what
+        # may lead to an action is decided by human phrases alone.
+        helper = HELPER.get(command, []) if command in GENERAL_READS else []
+        table[key] = topics(pick(phrases) + pick(FORMAL.get(command, [])) + helper)
     return table
 
 

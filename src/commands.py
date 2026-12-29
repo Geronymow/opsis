@@ -3,10 +3,15 @@
 Almost everything is read-only. The exceptions are in the *_ACTIONS tables: a closed
 list, always to be confirmed by a human before running.
 
-Each intent has two sources of phrases: the short ones written here and the formal
-ones in phrases.json (the first ones paraphrased by Ollama, which is no longer used; all
-reviewed by a human). The last ones of each
-list never go into training: they are the exam. To teach something new, add a line.
+Each intent has three sources of phrases:
+- the short ones written here, by a human;
+- the formal ones in phrases.json, reviewed by a human (the first ones were paraphrased
+  by Ollama in version 1);
+- helper_phrases.json, proposed by Ollama, the training helper (helper/helper.py), and
+  filtered by plain rules; the ones that could teach an action were approved by a human.
+The last ones of the first two lists never go into training: they are the exam. The
+helper's phrases are used in training only, never in the exam, so the exam stays written
+by people and results remain comparable. To teach something new, add a line.
 """
 
 import json
@@ -15,6 +20,8 @@ import re
 from pathlib import Path
 
 FORMAL = json.loads((Path(__file__).parent / "phrases.json").read_text())
+# Training only, never the exam. Written by Ollama, the training helper (see helper/helper.py).
+HELPER = json.loads((Path(__file__).parent / "helper_phrases.json").read_text())
 
 REFUSAL = "# sorry, i can't do that"
 
@@ -219,12 +226,12 @@ def sample(rng, exam=False, formal=None):
         command, phrases = REFUSAL, rng.choice([REFUSE_SERVICE, REFUSE_GENERAL])
     if formal is None:
         formal = rng.random() < 0.6
-    if command == REFUSAL:
-        extra = FORMAL["REFUSE_SERVICE" if phrases is REFUSE_SERVICE else "REFUSE_GENERAL"]
-    else:
-        extra = FORMAL.get(command)
+    key = ("REFUSE_SERVICE" if phrases is REFUSE_SERVICE else "REFUSE_GENERAL") if command == REFUSAL else command
+    extra = FORMAL.get(key)
     formal = bool(formal and extra)
     options = split(extra, exam, held_out=3) if formal else split(phrases, exam)
+    if formal and not exam:
+        options = options + HELPER.get(key, [])
     request, command = fill(rng.choice(options), command, rng)
     if not exam:
         request = rng.choice(GREETINGS) + request if formal else rng.choice(PREFIXES) + request + rng.choice(SUFFIXES)

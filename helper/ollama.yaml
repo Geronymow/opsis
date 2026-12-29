@@ -1,0 +1,53 @@
+# Ollama: a TRAINING HELPER for Opsis, never part of its answers.
+#
+# It only proposes training text (see helper/helper.py): new ways of asking, requests to
+# refuse, a second look at the terminal history. It never answers in the terminal, never
+# decides what runs and never touches Opsis's weights: Opsis is still trained from scratch.
+#
+# Off by default (replicas: 0); `kubectl apply -k .` turns it off again. It is started by
+# `python3 helper/helper.py up` only between trainings. The namespace quota (base.yaml) also
+# forbids both at once: training (2Gi) + model service (768Mi) + Ollama (3Gi) > 4Gi.
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: ollama-models}
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources: {requests: {storage: 6Gi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: ollama, labels: {app: ollama, role: training-helper}}
+spec:
+  replicas: 0
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: ollama}}
+  template:
+    metadata: {labels: {app: ollama, role: training-helper}}
+    spec:
+      priorityClassName: training
+      automountServiceAccountToken: false
+      containers:
+        - name: ollama
+          image: ollama/ollama:0.40.26
+          env:
+            - {name: OLLAMA_MODELS, value: /models}
+            - {name: OLLAMA_NUM_PARALLEL, value: "1"}
+            - {name: OLLAMA_MAX_LOADED_MODELS, value: "1"}
+            - {name: OLLAMA_CONTEXT_LENGTH, value: "2048"}
+            - {name: OLLAMA_KEEP_ALIVE, value: 10m}
+          ports: [{name: http, containerPort: 11434}]
+          readinessProbe: {httpGet: {path: /, port: http}}
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: "3", memory: 3Gi}
+          volumeMounts: [{name: models, mountPath: /models}]
+      volumes: [{name: models, persistentVolumeClaim: {claimName: ollama-models}}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: ollama, labels: {app: ollama, role: training-helper}}
+spec:
+  selector: {app: ollama}
+  ports: [{port: 11434, targetPort: http}]
