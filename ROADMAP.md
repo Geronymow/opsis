@@ -29,6 +29,25 @@ through ("can the assistant resume training...?"), now fixed. The model itself s
 learns that a question mentioning "restart" means a restart: the next version must learn
 those questions as reads.
 
+## Version 5: Ollama's phrases fixed one habit and created two (not adopted)
+
+Version 5 continued from version 4 with 558 phrases from Ollama (2500 steps). Exam of
+version 4 / version 5 (last checkpoint):
+
+| | v4 | v5 |
+|---|---|---|
+| short phrases | 99% | 99% |
+| formal phrases | 100% | 98% |
+| actions | 97% | 80% |
+| refusals | 85% | 70% |
+| tricky questions answered with an action (model alone) | 26 of 26 | 5 of 26 |
+
+The habit it was meant to fix almost disappeared, but it overcorrected: "i need X
+restarted" now gives a read, and some off-topic requests ("play some music") a read instead
+of a refusal. The errors are on the safe side (the guard blocks the reads), but the exam got
+worse, so version 4 stays. Its best.pt is the starting point (step 0), a copy of version 4:
+when continuing a run, the best checkpoint has to beat the starting point.
+
 ## Next
 
 1. Teach the model the refusals that only the guard catches today.

@@ -33,8 +33,9 @@ def exam(formal, only=None):
 
 exams = {"short phrases": exam(False), "formal phrases": exam(True), "log lines": exam(None, r"--tail=\{n\}$"),
          "actions": exam(None, "rollout restart|rmi --prune| patch "), "refusals": exam(None, "^# sorry")}
-for run in sys.argv[1:]:
-    c = torch.load(Path(os.environ.get("DATA", "/data")) / "runs" / run / "best.pt")
+for run in sys.argv[1:]:   # operator-4 uses best.pt; operator-5:last uses last.pt
+    name, _, checkpoint = run.partition(":")
+    c = torch.load(Path(os.environ.get("DATA", "/data")) / "runs" / name / f"{checkpoint or 'best'}.pt")
     model = GPT(Config(**c["config"]))
     model.load_state_dict(c["model"])
     model.eval()
