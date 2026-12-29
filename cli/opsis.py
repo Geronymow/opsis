@@ -23,6 +23,14 @@ TAIL = re.compile(r"(logs (?:deploy|ds)/\S+ --tail=)(?:\d+|\{n\})$")
 READS = {TAIL.sub(r"\g<1>N", c) for c in read_commands()}
 ACTIONS = set(action_commands())
 COLOR = sys.stdout.isatty()
+LOGO = """\
+ ██████╗ ██████╗ ███████╗██╗███████╗
+██╔═══██╗██╔══██╗██╔════╝██║██╔════╝
+██║   ██║██████╔╝███████╗██║███████╗
+██║   ██║██╔═══╝ ╚════██║██║╚════██║
+╚██████╔╝██║     ███████║██║███████║
+ ╚═════╝ ╚═╝     ╚══════╝╚═╝╚══════╝"""
+SHADES = (51, 45, 39, 33, 27, 21)   # cyan to blue, like the logo
 HELP = """Ask in English, one thing at a time. Examples:
   Is Grafana ok?
   How much memory is available?
@@ -190,8 +198,11 @@ def main():
     except (OSError, ValueError):
         sys.exit("The Opsis model is not running. Check it with: kubectl -n opsis get pods")
     history = History()
-    print(paint("OPSIS", "1;36") + "  Homelab Intelligence Agent")
-    print(dim(f"model {info['run']} · ask in English · /help · /exit") + "\n")
+    print()
+    for line, shade in zip(LOGO.splitlines(), SHADES):
+        print("  " + paint(line, f"38;5;{shade}"))
+    print("  Homelab Intelligence Agent")
+    print(dim(f"  model {info['run']} · ask in English · /help · /exit") + "\n")
     while True:
         try:
             request = input("> ").strip()
