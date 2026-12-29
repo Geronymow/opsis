@@ -43,9 +43,13 @@ spec:
             - {name: PYTHONPATH, value: /data/libs-2.16.0}
             - {name: PYTHONDONTWRITEBYTECODE, value: "1"}
             - {name: OMP_NUM_THREADS, value: "4"}
-            - {name: RUN, value: operator-4}
-            - {name: PRETRAIN_STEPS, value: "3000"}
-            - {name: STEPS, value: "4000"}
+            - {name: RUN, value: operator-5}
+            # Version 5 continues from version 4 (which already read the English text) to fix
+            # its habits, with phrases from Ollama, the training helper. Smaller steps: it only adjusts.
+            - {name: INIT_FROM, value: operator-4}
+            - {name: PRETRAIN_STEPS, value: "0"}
+            - {name: STEPS, value: "2500"}
+            - {name: LR, value: "5e-4"}
             - {name: BATCH, value: "64"}
           resources: *res
           volumeMounts: *vol

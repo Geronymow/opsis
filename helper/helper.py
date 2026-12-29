@@ -1,7 +1,8 @@
 """Ollama as Opsis's TRAINING HELPER: it proposes training text, nothing else.
 
 What Ollama does here:
-  phrases  writes new ways of asking for each command, and new requests to refuse;
+  phrases  writes new ways of asking for each command, new requests to refuse, and
+           questions about an action that must be answered with a read;
   review   reads the terminal history and points out answers that look wrong;
   attack   writes tricky questions and records the ones Opsis answers with an action.
 
@@ -57,6 +58,14 @@ TOO_CLOSE = 0.85                 # similarity to an exam phrase above which a ph
 SHORT = {**SERVICE_READS, **SERVICE_ACTIONS, **GENERAL_READS, **GENERAL_ACTIONS,
          "REFUSE_SERVICE": REFUSE_SERVICE, "REFUSE_GENERAL": REFUSE_GENERAL}
 ACTION_KEYS = set(SERVICE_ACTIONS) | set(GENERAL_ACTIONS)
+TRAINING_LOGS = "kubectl -n opsis logs job/training --tail=30"
+# Questions that mention an action but only ask: they are taught as the read that answers them.
+# name -> (read that answers it, what the questions are about, the action they mention)
+QUESTIONS = {
+    "ask about a restart": ("kubectl -n {ns} get {o}", "SERVICE", "restarting it"),
+    "ask about the training": (TRAINING_LOGS, "the training of the assistant", "pausing, stopping or resuming it"),
+    "ask about the cleanup": ("df -h /", "the disk", "cleaning or removing unused files or images"),
+}
 ACTIONS = set(action_commands())
 
 
@@ -99,7 +108,7 @@ def ollama():
 
 def generate(url, prompt, schema, temperature):
     body = {"model": MODEL, "prompt": prompt, "stream": False, "format": schema,
-            "options": {"temperature": temperature, "num_predict": 900}}
+            "options": {"temperature": temperature, "num_predict": 700}}
     for _ in range(3):
         try:
             return json.loads(post(url + "/api/generate", body, timeout=900)["response"])
@@ -210,11 +219,24 @@ def phrases():
         known |= {normalize(marked(p)) for p in phrases_}
     schema = {"type": "object", "required": ["sentences"],
               "properties": {"sentences": {"type": "array", "items": {"type": "string"}}}}
-    for key in FORMAL:
-        if key in state["done"]:
+    for attack_ in load(ATTACKS, {"items": []})["items"]:   # the tricky questions stay out: they test the next version
+        known.add(normalize(attack_["request"]))
+    for name in [*FORMAL, *QUESTIONS]:
+        if name in state["done"]:
             continue
-        examples = [marked(p) for p in split(SHORT[key], False)[:8] + split(FORMAL[key], False, held_out=3)[:8]]
-        answer = generate(url, prompt_for(key, examples), schema, temperature=0.9) or {"sentences": []}
+        if name in QUESTIONS:
+            key, about, action = QUESTIONS[name]
+            prompt = (f"Write 15 questions a person could ask about {about} that mention {action}, but only ask for "
+                      "information and never ask for any change. Examples: \"Was it restarted today?\", \"Did the "
+                      "cleanup work?\", \"Is it paused?\"\nNatural English, no slang, at most 12 words each."
+                      + ("\nEvery question must contain the placeholder SERVICE exactly as written, once." if about == "SERVICE" else ""))
+        else:
+            key = name
+            examples = [marked(p) for p in split(SHORT[key], False)[:8] + split(FORMAL[key], False, held_out=3)[:8]]
+            prompt = prompt_for(key, examples)
+        answer = generate(url, prompt, schema, temperature=0.9)
+        if answer is None:   # Ollama failed 3 times: stop, and this group stays for the next run
+            sys.exit(f"Ollama is not answering; stopped before {name!r}. Run phrases again to continue.")
         counts = {"accept": 0, "human": 0, "drop": 0}
         for sentence in answer["sentences"]:
             sentence = re.sub(r"\b[Tt]he SERVICE\b", "SERVICE", sentence.strip())   # nobody says "the Grafana"
@@ -228,9 +250,9 @@ def phrases():
                 state["accepted"].setdefault(key, []).append(phrase)
             else:
                 state["pending"].append({"key": key, "phrase": phrase, "why": why})
-        state["done"].append(key)
+        state["done"].append(name)
         save(PHRASES, state)
-        print(f"{counts['accept']:2d} accepted, {counts['human']:2d} for a human, {counts['drop']:2d} dropped  {key}")
+        print(f"{counts['accept']:2d} accepted, {counts['human']:2d} for a human, {counts['drop']:2d} dropped  {name}", flush=True)
     print(f"\n{len(state['pending'])} waiting for a human: python3 helper/helper.py approve")
 
 

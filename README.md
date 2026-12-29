@@ -67,7 +67,7 @@ small general model (`llama3.2:3b`), helps prepare its **training data**, and no
 | Ollama does | Ollama never does |
 |---|---|
 | propose new ways of asking for each command | answer a request in the terminal |
-| propose new requests that must be refused | decide or run a command |
+| propose new requests that must be refused, and questions about an action that must be answered with a read | decide or run a command |
 | point out answers in the history that look wrong | change Opsis's weights or its exam |
 | write tricky questions and record the ones Opsis answers with an action | run during a training |
 
