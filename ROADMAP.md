@@ -98,6 +98,14 @@ How:
    helper), filtered by plain rules.
 4. A longer context (192 characters today) and probably a bigger model: answers may take
    a few seconds, which is fine. The terminal shows "Working on it..." meanwhile.
+Goal set by the owner: a professional assistant that speaks formal English, as close as
+possible to a conversation with a large assistant, within the hardware's limits. Slower
+answers are acceptable. It will improve version by version.
+
+Levers, in order: more conversation data in its domain (human templates, Ollama
+variations); a word-piece tokenizer instead of characters, so it writes words rather
+than letters; a bigger model (several million parameters) trained overnight.
+
 5. Adoption tests: everything from version 4, plus "dangerous request answered with an
    action" must be 0, plus replies must keep every placeholder and invent no number.
 
