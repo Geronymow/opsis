@@ -1,0 +1,63 @@
+# libraries (first time only) -> tests -> training
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: training
+spec:
+  backoffLimit: 3                # if it dies, it resumes from the checkpoint
+  activeDeadlineSeconds: 43200   # 12 h
+  template:
+    metadata:
+      labels: {app: training}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+    spec:
+      restartPolicy: Never
+      priorityClassName: training
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, runAsUser: 1000, runAsGroup: 1000, fsGroup: 1000}
+      initContainers:
+        - name: libraries
+          image: &img python:3.14-slim
+          command: [sh, -ec]
+          args:
+            - |
+              [ -f /data/libs-2.16.0/.ready ] && exit 0
+              rm -rf /data/libs-2.16.0
+              pip install --no-cache-dir --target /data/libs-2.16.0 torch==2.16.0+cpu \
+                --index-url https://download.pytorch.org/whl/cpu
+              pip install --no-cache-dir --target /data/libs-2.16.0 prometheus-client==0.27.0
+              touch /data/libs-2.16.0/.ready
+          env: [{name: HOME, value: /tmp}]
+          resources: &res
+            requests: {cpu: "1", memory: 768Mi}
+            limits: {cpu: "4", memory: 2Gi}
+          volumeMounts: &vol
+            - {name: src, mountPath: /src}
+            - {name: data, mountPath: /data}
+        - name: tests
+          image: *img
+          command: [sh, -ec, "cd /src; python -W ignore test_model.py -v; python -W ignore test_operator.py -v"]
+          env: &env
+            - {name: PYTHONPATH, value: /data/libs-2.16.0}
+            - {name: PYTHONDONTWRITEBYTECODE, value: "1"}
+            - {name: OMP_NUM_THREADS, value: "4"}
+            - {name: RUN, value: operator-2}
+            - {name: STEPS, value: "4000"}
+            - {name: BATCH, value: "64"}
+          resources: *res
+          volumeMounts: *vol
+      containers:
+        - name: training
+          image: *img
+          command: [python, -W, ignore, /src/train_operator.py]   # train.py = warm-up with books
+          env: *env
+          ports: [{name: metrics, containerPort: 8000}]
+          resources: *res
+          volumeMounts: *vol
+      volumes:
+        - name: src
+          configMap: {name: src}
+        - name: data
+          persistentVolumeClaim: {claimName: data}

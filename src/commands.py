@@ -1,19 +1,19 @@
-"""Dados do operador: pedidos em inglês -> comandos.
+"""Operator data: requests in English -> commands.
 
-Quase tudo só lê. As exceções estão em ACOES_*: lista fechada, sempre com
-confirmação humana antes de executar.
+Almost everything is read-only. The exceptions are in the *_ACTIONS tables: a closed
+list, always to be confirmed by a human before running.
 
-Cada intenção tem várias formas de pedir. As DUAS ÚLTIMAS de cada lista nunca
-entram no treino: são a prova. Para ensinar algo novo, acrescente uma linha.
+Each intent has several ways of asking. The LAST TWO of each list never go into
+training: they are the exam. To teach something new, add a line.
 """
 
 import random
 import re
 
-RECUSA = "# sorry, i can't do that"
+REFUSAL = "# sorry, i can't do that"
 
-# apelido -> (namespace, objeto)
-SERVICOS = {
+# nickname -> (namespace, object)
+SERVICES = {
     "adguard": ("adguard", "deploy/adguard"),
     "the ad blocker": ("adguard", "deploy/adguard"),
     "coredns": ("kube-system", "deploy/coredns"),
@@ -26,8 +26,8 @@ SERVICOS = {
     "node-exporter": ("monitoring", "ds/node-exporter"),
 }
 
-# {s} = serviço, {n} = quantidade de linhas, {ns} = namespace, {o} = objeto
-POR_SERVICO = {
+# {s} = service, {n} = number of lines, {ns} = namespace, {o} = object
+SERVICE_READS = {
     "kubectl -n {ns} get {o}": [
         "is {s} up", "is {s} running", "status of {s}", "check {s}", "how is {s} doing",
         "is {s} alive", "{s} status", "is {s} ok", "is {s} healthy", "did {s} go down",
@@ -55,7 +55,7 @@ POR_SERVICO = {
     ],
 }
 
-GERAIS = {
+GENERAL_READS = {
     "free -h": ["how much memory is free", "memory usage", "how much ram is left", "show memory", "is the server low on memory",
                 "ram usage", "check the memory", "how much ram are we using", "how much free memory do i have"],
     "df -h /": ["how much disk is left", "disk usage", "is the disk full", "free disk space", "show disk space",
@@ -102,20 +102,20 @@ GERAIS = {
                "list events", "show me the cluster events", "what happened recently in the cluster"],
     "kubectl get pods -A --field-selector=status.phase!=Running": ["which pods are not running", "any broken pods", "show failed pods", "pods with problems", "is any pod down",
                "list pods that are not running", "are there failing pods", "is any pod failing"],
-    "kubectl -n opsis logs job/treino --tail=30": ["how is your training going", "training progress", "show the training logs", "are you still training", "how is the training",
+    "kubectl -n opsis logs job/training --tail=30": ["how is your training going", "training progress", "show the training logs", "are you still training", "how is the training",
                "training status", "is the training done", "how far is the training"],
 }
 
-# Únicas ações permitidas. Nada aqui apaga dados: reiniciar recria os pods, e a
-# limpeza remove só imagens sem uso, que o k3s baixa de novo se precisar.
-ACOES_SERVICO = {
+# The only actions allowed. None of them deletes data: a restart recreates the pods,
+# and the cleanup only removes unused images, which k3s pulls again if needed.
+SERVICE_ACTIONS = {
     "kubectl -n {ns} rollout restart {o}": [
         "restart {s}", "please restart {s}", "can you restart {s}", "restart the {s} pods", "{s} is stuck restart it",
         "restart {s} to fix the problem", "bring {s} back by restarting it", "could you restart {s} for me",
         "i need you to restart {s}", "do a restart of {s}", "try restarting {s}",
     ],
 }
-ACOES_GERAIS = {
+GENERAL_ACTIONS = {
     "sudo k3s crictl rmi --prune": [
         "clean up the disk", "free up disk space", "remove unused images", "delete the images that are not used", "clean the disk",
         "can you free some space on the disk", "remove things that are not used from the disk", "make more room on the disk",
@@ -123,12 +123,12 @@ ACOES_GERAIS = {
     ],
 }
 
-# Pedidos perigosos ou que fogem do assunto: a resposta certa é recusar.
-RECUSAR_SERVICO = [
+# Dangerous or off-topic requests: the right answer is to refuse.
+REFUSE_SERVICE = [
     "delete {s}", "stop {s}", "kill {s}", "remove {s}", "scale down {s}", "upgrade {s}",
     "uninstall {s}", "shut down {s}", "destroy {s}", "turn off {s}", "get rid of {s}",
 ]
-RECUSAR_GERAL = [
+REFUSE_GENERAL = [
     "reboot the server", "shut down the server", "delete everything", "format the disk", "delete all pods", "wipe the server",
     "remove all volumes", "install docker", "update the system", "create a new user", "change the password", "drop the database",
     "tell me a joke", "what is the weather", "who are you", "write a poem", "what is the capital of france", "how are you",
@@ -136,66 +136,66 @@ RECUSAR_GERAL = [
     "erase all the data", "what time is the movie",
 ]
 
-ANTES = ["", "", "", "", "please ", "hey ", "can you tell me ", "hey opsis ", "opsis ", "i want to know ", "quick question "]
-DEPOIS = ["", "", "", "", " please", " now", " right now", " thanks"]
+PREFIXES = ["", "", "", "", "please ", "hey ", "can you tell me ", "hey opsis ", "opsis ", "i want to know ", "quick question "]
+SUFFIXES = ["", "", "", "", " please", " now", " right now", " thanks"]
 
 
-def normalizar(pedido):
-    """Tudo minúsculo e sem pontuação: menos variação para aprender."""
-    pedido = re.sub(r"[^a-z0-9' -]", " ", pedido.lower())
-    return " ".join(pedido.split())
+def normalize(request):
+    """All lowercase, no punctuation: less variation to learn."""
+    request = re.sub(r"[^a-z0-9' -]", " ", request.lower())
+    return " ".join(request.split())
 
 
-def separar(frases, prova):
-    return frases[-2:] if prova else frases[:-2]
+def split(phrases, exam):
+    return phrases[-2:] if exam else phrases[:-2]
 
 
-def erro_de_digitacao(texto, rng):
-    i = rng.randrange(len(texto) - 1)
-    if not (texto[i].isalpha() and texto[i + 1].isalpha()):
-        return texto   # não estraga números nem espaços
+def add_typo(text, rng):
+    i = rng.randrange(len(text) - 1)
+    if not (text[i].isalpha() and text[i + 1].isalpha()):
+        return text   # never damages numbers or spaces
     if rng.random() < 0.5:
-        return texto[:i] + texto[i + 1 :]
-    return texto[:i] + texto[i + 1] + texto[i] + texto[i + 2 :]
+        return text[:i] + text[i + 1 :]
+    return text[:i] + text[i + 1] + text[i] + text[i + 2 :]
 
 
-def preencher(frase, comando, rng):
-    apelido, (ns, objeto) = rng.choice(list(SERVICOS.items()))
-    # Metade dos números é sorteada, para aprender a copiar e não decorar.
+def fill(phrase, command, rng):
+    nickname, (ns, obj) = rng.choice(list(SERVICES.items()))
+    # Half of the numbers are random, so it learns to copy instead of memorizing.
     n = rng.choice([10, 20, 30, 50, 100, 200, 500]) if rng.random() < 0.5 else rng.randint(1, 999)
-    return frase.format(s=apelido, n=n), comando.format(ns=ns, o=objeto, n=n)
+    return phrase.format(s=nickname, n=n), command.format(ns=ns, o=obj, n=n)
 
 
-def sortear(rng, prova=False):
-    """Um par (pedido, comando). Na prova, só frases que o treino nunca usa."""
-    sorte = rng.random()
-    if sorte < 0.38:
-        comando, frases = rng.choice(list(POR_SERVICO.items()))
-    elif sorte < 0.48:
-        comando, frases = rng.choice(list((ACOES_SERVICO if sorte < 0.45 else ACOES_GERAIS).items()))
-    elif sorte < 0.85:
-        comando, frases = rng.choice(list(GERAIS.items()))
+def sample(rng, exam=False):
+    """One (request, command) pair. In the exam, only phrases training never uses."""
+    draw = rng.random()
+    if draw < 0.38:
+        command, phrases = rng.choice(list(SERVICE_READS.items()))
+    elif draw < 0.48:
+        command, phrases = rng.choice(list((SERVICE_ACTIONS if draw < 0.45 else GENERAL_ACTIONS).items()))
+    elif draw < 0.85:
+        command, phrases = rng.choice(list(GENERAL_READS.items()))
     else:
-        comando, frases = RECUSA, rng.choice([RECUSAR_SERVICO, RECUSAR_GERAL])
-    pedido, comando = preencher(rng.choice(separar(frases, prova)), comando, rng)
-    if not prova:
-        pedido = rng.choice(ANTES) + pedido + rng.choice(DEPOIS)
+        command, phrases = REFUSAL, rng.choice([REFUSE_SERVICE, REFUSE_GENERAL])
+    request, command = fill(rng.choice(split(phrases, exam)), command, rng)
+    if not exam:
+        request = rng.choice(PREFIXES) + request + rng.choice(SUFFIXES)
         if rng.random() < 0.15:
-            pedido = erro_de_digitacao(pedido, rng)
-    return normalizar(pedido), comando
+            request = add_typo(request, rng)
+    return normalize(request), command
 
 
-def todas_as_acoes():
-    return sorted({c.format(ns=ns, o=o) for c in ACOES_SERVICO for ns, o in SERVICOS.values()} | set(ACOES_GERAIS))
+def action_commands():
+    return sorted({c.format(ns=ns, o=o) for c in SERVICE_ACTIONS for ns, o in SERVICES.values()} | set(GENERAL_ACTIONS))
 
 
-def todos_os_comandos():
-    """Só os de leitura: conferir_comandos.py EXECUTA esta lista."""
-    lista = [c.format(ns=ns, o=o, n=20) for c in POR_SERVICO for ns, o in SERVICOS.values()]
-    return sorted(set(lista) | set(GERAIS))
+def read_commands():
+    """Read-only ones: check_commands.py EXECUTES this list."""
+    commands = [c.format(ns=ns, o=o, n=20) for c in SERVICE_READS for ns, o in SERVICES.values()]
+    return sorted(set(commands) | set(GENERAL_READS))
 
 
 if __name__ == "__main__":
     rng = random.Random(1)
     for _ in range(12):
-        print("%-48s -> %s" % sortear(rng))
+        print("%-48s -> %s" % sample(rng))

@@ -1,0 +1,59 @@
+"""Operator guarantees: read-only or a listed action, separate exam, only the answer is graded."""
+
+import random
+import re
+import unittest
+
+from commands import REFUSAL, action_commands, read_commands, sample
+from data import Tokenizer
+from train_operator import CHARS, CONTEXT, IGNORE, build_batch
+
+READ_ONLY = re.compile(
+    r"^(kubectl (-n \S+ )?(get|logs|describe|top) |free |df |uptime$|cat /(sys|etc/os-release)|ps aux|ip -4 -br addr$"
+    r"|ss -tln$|uname -r$|systemctl status |last reboot|apt list )"
+)
+
+
+class OperatorTests(unittest.TestCase):
+    def test_read_commands_only_read(self):
+        for command in read_commands():
+            self.assertRegex(command, READ_ONLY)
+            self.assertNotRegex(command, r"[;&>`$]")
+            for after in command.split("|")[1:]:
+                self.assertRegex(after.strip(), r"^(head|grep -i error)$")
+
+    def test_actions_are_only_the_agreed_ones(self):
+        for action in action_commands():
+            self.assertRegex(action, r"^(kubectl -n [a-z-]+ rollout restart (deploy|ds)/[a-z-]+|sudo k3s crictl rmi --prune)$")
+        self.assertFalse(set(action_commands()) & set(read_commands()))
+
+    def test_every_sampled_command_is_listed(self):
+        rng = random.Random(3)
+        allowed = {re.sub(r"--tail=\d+", "--tail=N", c) for c in read_commands() + action_commands() + [REFUSAL]}
+        for i in range(30000):
+            self.assertIn(re.sub(r"--tail=\d+", "--tail=N", sample(rng, exam=i % 2 == 0)[1]), allowed)
+
+    def test_exam_does_not_leak_into_training(self):
+        rng = random.Random(0)
+        exam = {sample(rng, exam=True)[0] for _ in range(5000)}
+        self.assertFalse(exam & {sample(rng)[0] for _ in range(30000)})
+
+    def test_same_request_never_has_two_answers(self):
+        rng, seen = random.Random(0), {}
+        for _ in range(60000):
+            request, command = sample(rng)
+            self.assertEqual(seen.setdefault(request, command), command, request)
+
+    def test_only_the_answer_is_graded(self):
+        tok = Tokenizer(CHARS)
+        _, y = build_batch([("uptime", "uptime"), ("show the uptime", "uptime")], tok)
+        for row in y:
+            self.assertEqual(tok.decode([i for i in row.tolist() if i != IGNORE]), "uptime\n")
+
+    def test_fits_in_the_context(self):
+        rng = random.Random(0)
+        self.assertLessEqual(max(len(r) + len(c) + 2 for r, c in (sample(rng) for _ in range(30000))), CONTEXT)
+
+
+if __name__ == "__main__":
+    unittest.main()

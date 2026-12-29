@@ -4,11 +4,11 @@ kind: Namespace
 metadata:
   name: opsis
 ---
-# Teto do namespace: sobra CPU e RAM para o AdGuard (DNS da casa).
+# Namespace ceiling: leaves CPU and RAM for AdGuard (the home DNS).
 apiVersion: v1
 kind: ResourceQuota
 metadata:
-  name: teto
+  name: ceiling
 spec:
   hard:
     requests.cpu: "2"
@@ -16,20 +16,20 @@ spec:
     limits.cpu: "5"
     limits.memory: 3Gi
 ---
-# Se faltar memória no node, os treinos tendem a sair antes dos outros pods.
+# If the node runs out of memory, trainings tend to be evicted before other pods.
 apiVersion: scheduling.k8s.io/v1
 kind: PriorityClass
 metadata:
-  name: treino
+  name: training
 value: -10
 preemptionPolicy: Never
-description: Treinos de IA; podem ser interrompidos.
+description: AI trainings; may be interrupted.
 ---
-# Livros, bibliotecas e checkpoints.
+# Books, libraries and checkpoints.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: projeto
+  name: data
 spec:
   accessModes: [ReadWriteOnce]
   storageClassName: local-path

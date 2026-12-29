@@ -1,8 +1,17 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: opsis
-resources: [base.yaml, treino.yaml]
+resources: [base.yaml, training.yaml]
 configMapGenerator:
-  - name: codigo
+  - name: src
     options: {disableNameSuffixHash: true}
-    files: [codigo/dados.py, codigo/modelo.py, codigo/treinar.py, codigo/gerar.py, codigo/testes.py, codigo/comandos.py, codigo/treinar_operador.py, codigo/testes_operador.py, codigo/perguntar.py]
+    files:
+      - src/data.py
+      - src/model.py
+      - src/train.py
+      - src/generate.py
+      - src/commands.py
+      - src/train_operator.py
+      - src/ask.py
+      - src/test_model.py
+      - src/test_operator.py

@@ -1,25 +1,25 @@
 apiVersion: batch/v1
 kind: Job
-metadata: {name: frases, namespace: ollama}
+metadata: {name: phrases, namespace: ollama}
 spec:
   backoffLimit: 6
   activeDeadlineSeconds: 14400
   template:
     spec:
       restartPolicy: Never
-      priorityClassName: treino
+      priorityClassName: training
       automountServiceAccountToken: false
       containers:
-        - name: frases
+        - name: phrases
           image: python:3.14-slim
-          command: [python, -u, /codigo/gerar_frases.py]
+          command: [python, -u, /src/generate_phrases.py]
           env: [{name: PYTHONDONTWRITEBYTECODE, value: "1"}]
           resources:
             requests: {cpu: 10m, memory: 32Mi}
             limits: {cpu: 500m, memory: 128Mi}
           volumeMounts:
-            - {name: codigo, mountPath: /codigo}
-            - {name: dados, mountPath: /dados}
+            - {name: src, mountPath: /src}
+            - {name: data, mountPath: /data}
       volumes:
-        - {name: codigo, configMap: {name: codigo}}
-        - {name: dados, persistentVolumeClaim: {claimName: dados}}
+        - {name: src, configMap: {name: src}}
+        - {name: data, persistentVolumeClaim: {claimName: data}}

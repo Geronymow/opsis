@@ -1,4 +1,4 @@
-# TEMPORÁRIO: só para criar variações das frases de treino. Remover tudo:
+# TEMPORARY: only used to create variations of the training phrases. To remove it all:
 #   kubectl delete namespace ollama
 ---
 apiVersion: v1
@@ -7,7 +7,7 @@ metadata: {name: ollama}
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
-metadata: {name: dados, namespace: ollama}
+metadata: {name: data, namespace: ollama}
 spec:
   accessModes: [ReadWriteOnce]
   storageClassName: local-path
@@ -23,13 +23,13 @@ spec:
   template:
     metadata: {labels: {app: ollama}}
     spec:
-      priorityClassName: treino
+      priorityClassName: training
       automountServiceAccountToken: false
       containers:
         - name: ollama
           image: ollama/ollama:0.40.26
           env:
-            - {name: OLLAMA_MODELS, value: /dados/modelos}
+            - {name: OLLAMA_MODELS, value: /data/models}
             - {name: OLLAMA_NUM_PARALLEL, value: "1"}
             - {name: OLLAMA_CONTEXT_LENGTH, value: "1536"}
             - {name: OLLAMA_KEEP_ALIVE, value: 10m}
@@ -38,8 +38,8 @@ spec:
           resources:
             requests: {cpu: 100m, memory: 256Mi}
             limits: {cpu: "4", memory: 4Gi}
-          volumeMounts: [{name: dados, mountPath: /dados}]
-      volumes: [{name: dados, persistentVolumeClaim: {claimName: dados}}]
+          volumeMounts: [{name: data, mountPath: /data}]
+      volumes: [{name: data, persistentVolumeClaim: {claimName: data}}]
 ---
 apiVersion: v1
 kind: Service

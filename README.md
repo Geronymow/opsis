@@ -2,48 +2,48 @@
 
 # OPSIS — Homelab Intelligence Agent
 
-Um GPT pequeno, escrito e treinado do zero, sem pesos prontos. Recebe um pedido em inglês
-e sugere o comando para operar o meu servidor de casa:
+A small GPT, written and trained from scratch, with no pretrained weights. It takes a
+request in English and suggests the command to operate my home server:
 
     ./opsis.sh "is grafana up?"
     kubectl -n monitoring get deploy/grafana
 
-Ele só sugere, não executa. Quase tudo é leitura; as únicas ações são reiniciar um serviço
-e remover imagens de container sem uso.
+It only suggests, it never executes. Almost everything is read-only; the only actions are
+restarting a service and removing unused container images.
 
-Roda inteiro no `ubuntu-server` (k3s, 4 núcleos, 7 GB de RAM, sem GPU). Nada treina no Mac.
+It runs entirely on `ubuntu-server` (k3s, 4 cores, 7 GB of RAM, no GPU).
 
-## Arquivos
+## Files
 
-| Arquivo | Papel |
+| File | Role |
 |---|---|
-| `codigo/modelo.py` | o GPT: atenção, blocos, geração |
-| `codigo/comandos.py` | gera os pares "pedido -> comando" |
-| `codigo/treinar_operador.py` | treino e prova do operador |
-| `codigo/perguntar.py` | responde a um pedido |
-| `codigo/testes*.py` | rodam antes de cada treino; se falharem, ele não começa |
-| `codigo/conferir_comandos.py` | executa no servidor os comandos de leitura, para validá-los |
-| `codigo/dados.py`, `treinar.py`, `gerar.py` | ensaio inicial com textos de Machado de Assis |
-| `ollama/` | apoio temporário: cria variações das frases de treino |
+| `src/model.py` | the GPT: attention, blocks, generation |
+| `src/commands.py` | generates the "request -> command" pairs |
+| `src/train_operator.py` | operator training and exam |
+| `src/ask.py` | answers a request |
+| `src/test_*.py` | run before every training; if they fail, it does not start |
+| `src/check_commands.py` | runs the read-only commands on the server to validate them |
+| `src/data.py`, `train.py`, `generate.py` | initial warm-up with books by Machado de Assis |
+| `ollama/` | temporary helper: creates variations of the training phrases |
 
-## Uso (no servidor, em `~/homelab/apps/opsis`)
+## Usage (on the server, in `~/homelab/apps/opsis`)
 
-    kubectl apply -k .                 # inicia o treino
-    ./status.sh                        # progresso, tempo restante e acerto
-    ./opsis.sh "is grafana up?"       # pergunta ao melhor checkpoint
+    kubectl apply -k .                 # starts the training
+    ./status.sh                        # progress, time left and accuracy
+    ./opsis.sh "is grafana up?"        # asks the best checkpoint
 
-Para outra rodada, mude `RODADA` em `treino.yaml` e recrie o Job, que é imutável:
+For another run, change `RUN` in `training.yaml` and recreate the Job, which is immutable:
 
-    kubectl -n opsis delete job treino && kubectl apply -k .
+    kubectl -n opsis delete job training && kubectl apply -k .
 
-Com a mesma `RODADA`, o treino continua do último checkpoint.
+With the same `RUN`, training resumes from the last checkpoint.
 
-## Enviar mudanças do Mac para o servidor
+## Sending changes to the server
 
     rsync -av --exclude .git ./ ubuntu-server:homelab/apps/opsis/
 
-## Como ler o acerto
+## Reading the accuracy
 
-A prova usa formas de pedir que nunca aparecem no treino, e o comando precisa sair idêntico.
-Se o acerto do treino sobe e o das frases inéditas para, ele está decorando: faltam frases
-variadas, não mais passos.
+The exam uses ways of asking that never appear in training, and the command must come out
+identical. If training accuracy rises while unseen phrases stall, the model is memorizing:
+it needs more varied phrases, not more steps.
