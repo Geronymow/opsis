@@ -8,7 +8,7 @@ from pathlib import Path
 
 import torch
 
-from commands import sample
+from commands import finish, sample
 from model import GPT, Config
 from tokenizer import Tokenizer
 from train import answer, evaluate
@@ -41,7 +41,10 @@ for run in sys.argv[1:]:
     tok = Tokenizer(c["chars"])
     print(f"\n== {run} (step {c['step']})")
     for name, pairs in exams.items():
-        print(f"{name:<16}{evaluate(model, pairs, tok)[1]:>5.0%}  of {len(pairs)}")
+        # Up to version 2 the model wrote the number itself; from version 3 on it writes {n}.
+        with_number = [(request, finish(command, request)) for request, command in pairs]
+        accuracy = max(evaluate(model, pairs, tok)[1], evaluate(model, with_number, tok)[1])
+        print(f"{name:<16}{accuracy:>5.0%}  of {len(pairs)}")
     model.eval()
     for question, expected in OWNER:
         said = answer(model, tok, question)

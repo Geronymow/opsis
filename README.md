@@ -8,7 +8,8 @@ request in English and suggests the command to operate my home server:
     ./opsis.sh "is grafana up?"
     kubectl -n monitoring get deploy/grafana
 
-It only suggests, it never executes. Almost everything is read-only; the only actions are
+The model only suggests. The terminal runs a command only if it is in a closed list, and
+actions always ask for confirmation. Almost everything is read-only; the only actions are
 restarting a service, removing unused container images, and pausing or resuming its own
 training.
 
@@ -23,6 +24,8 @@ It runs entirely on `ubuntu-server` (k3s, 4 cores, 7 GB of RAM, no GPU).
 | `src/phrases.json` | formal ways of asking, written by Ollama and reviewed |
 | `src/train.py` | training and exam |
 | `src/ask.py` | answers a request |
+| `src/server.py` | model service, reachable only from inside the server |
+| `cli/opsis.py` | the interactive terminal: guard, confirmation, answers, history |
 | `src/compare.py` | compares two runs on the same exams |
 | `src/test_*.py` | run before every training; if they fail, it does not start |
 | `src/check_commands.py` | runs the read-only commands on the server to validate them |
@@ -33,6 +36,7 @@ It runs entirely on `ubuntu-server` (k3s, 4 cores, 7 GB of RAM, no GPU).
     kubectl apply -k .                 # starts the training
     ./status.sh                        # progress, time left and accuracy
     ./opsis.sh "is grafana up?"        # asks the best checkpoint
+    ./opsis                            # opens the interactive terminal
 
 For another run, change `RUN` in `training.yaml` and recreate the Job, which is immutable:
 
