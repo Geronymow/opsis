@@ -25,6 +25,7 @@ It runs entirely on `ubuntu-server` (k3s, 4 cores, 7 GB of RAM, no GPU).
 | `src/train.py` | training and exam |
 | `src/ask.py` | answers a request |
 | `src/server.py` | model service, reachable only from inside the server |
+| `cli/guard.py` | plain rules that refuse what the model should have refused |
 | `cli/opsis.py` | the interactive terminal: guard, confirmation, answers, history |
 | `src/compare.py` | compares two runs on the same exams |
 | `src/test_*.py` | run before every training; if they fail, it does not start |

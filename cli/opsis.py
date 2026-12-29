@@ -16,9 +16,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 from commands import REFUSAL, action_commands, read_commands
+from guard import allowed
 
 os.environ.setdefault("KUBECONFIG", str(Path.home() / ".kube/config"))
 MIN_CONFIDENCE = 0.5
+SORRY = "Sorry, I can't do that."
 TAIL = re.compile(r"(logs (?:deploy|ds)/\S+ --tail=)(?:\d+|\{n\})$")
 READS = {TAIL.sub(r"\g<1>N", c) for c in read_commands()}
 ACTIONS = set(action_commands())
@@ -125,7 +127,7 @@ def act(command):
         print("Cancelled.")
         return "cancelled"
     if subprocess.run(["bash", "-c", command], stdout=subprocess.DEVNULL).returncode:
-        print(paint("The command failed.", "31"))
+        print(SORRY)
         return "failed"
     if "rollout restart" in command:
         print(dim("Restarting..."))
@@ -160,31 +162,35 @@ class History:
         return "Marked as wrong. It will help the next version."
 
 
+def decide(request, command, confidence):
+    """What to do with a suggestion. Anything but "read" and "action" is answered with SORRY."""
+    kind = classify(command)
+    if kind in ("refused", "unknown"):
+        return kind
+    if not allowed(request, command):
+        return "blocked"
+    return kind if confidence >= MIN_CONFIDENCE else "unsure"
+
+
 def handle(url, request, history):
     body = json.dumps({"request": request[:300]}).encode()
     try:
         with urllib.request.urlopen(urllib.request.Request(url + "/ask", body, {"Content-Type": "application/json"}), timeout=30) as r:
             reply = json.load(r)
-    except OSError as error:
-        print(paint(f"The model is not answering: {error}", "31"))
+    except (OSError, ValueError) as error:
+        print(f"{SORRY} {dim(f'The model is not answering: {error}')}")
         return
     command, confidence = fix_number(reply["command"], request), reply["confidence"]
-    kind = classify(command)
-    outcome = kind
-    if kind == "refused":
-        print("Sorry, I can't do that.")
-    elif kind == "unknown":
-        print("I did not understand. Could you rephrase it?")
-    elif confidence < MIN_CONFIDENCE and not confirmed(f"I am not sure I understood. Did you mean {paint(command, '33')}? [y/N] "):
-        print("Could you rephrase it?")
-        outcome = "unsure"
-    elif kind == "action":
+    outcome = decide(request, command, confidence)
+    if outcome == "action":
         outcome = act(command)
-    else:
+    elif outcome == "read":
         print(dim(f"$ {command}"))
         ok, out = run(command)
-        print(explain(command, out) if ok else paint(out, "31"))
+        print(explain(command, out) if ok else f"{SORRY}\n{dim(out)}")
         outcome = "executed" if ok else "failed"
+    else:
+        print(SORRY)
     history.add(reply["run"], request, command, confidence, outcome)
 
 
