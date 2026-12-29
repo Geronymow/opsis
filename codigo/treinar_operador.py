@@ -1,4 +1,4 @@
-"""Ensina o GPTeco a transformar pedidos em inglês em comandos.
+"""Ensina o Opsis a transformar pedidos em inglês em comandos.
 
 O modelo é o mesmo de modelo.py. Mudam os dados e o que conta como erro: só a
 resposta. O pedido entra como contexto, mas ele não é cobrado por prevê-lo.

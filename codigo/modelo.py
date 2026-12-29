@@ -1,4 +1,4 @@
-"""O GPTeco, escrito do zero. Leia de baixo para cima: GPT -> Bloco -> Atencao.
+"""O Opsis, escrito do zero. Leia de baixo para cima: GPT -> Bloco -> Atencao.
 
 Nos comentários: B = textos no lote, T = posições no texto, C = tamanho do vetor.
 """

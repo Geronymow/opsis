@@ -2,7 +2,7 @@
 apiVersion: v1
 kind: Namespace
 metadata:
-  name: gpteco
+  name: opsis
 ---
 # Teto do namespace: sobra CPU e RAM para o AdGuard (DNS da casa).
 apiVersion: v1

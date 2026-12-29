@@ -5,7 +5,7 @@ Resultado em /dados/frases.json: precisa de revisão humana antes do treino.
 """
 
 import json
-import os
+import re
 import time
 import urllib.parse
 import urllib.request
@@ -60,6 +60,7 @@ def filtrar(novas, marcas, proibidas):
         chave = normalizar(f)
         if chave not in proibidas:
             proibidas.add(chave)
+            f = re.sub(r"\b[Tt]he SERVICE\b", "SERVICE", f)   # "the Grafana" não existe
             boas.append(f.replace("SERVICE", "{s}").replace("NUMBER", "{n}"))
     return boas
 
@@ -95,7 +96,16 @@ def main():
             while not treino_acabou():
                 time.sleep(30)
         inicio = time.time()
-        novas, marcas = pedir(comando, [trocar(f) for f in separar(frases, False)], threads=1 if amostra else 4)
+        exemplos = [trocar(f) for f in separar(frases, False)]
+        for tentativa in range(5):
+            try:
+                novas, marcas = pedir(comando, exemplos, threads=1 if amostra else 4)
+                break
+            except (OSError, ValueError) as erro:   # Ollama caiu ou devolveu JSON cortado
+                print("tentando de novo:", erro)
+                time.sleep(20)
+        else:
+            raise SystemExit("Ollama falhou 5 vezes seguidas")
         prontas[chave] = filtrar(novas, marcas, proibidas)
         SAIDA.write_text(json.dumps(prontas, indent=1))
         print(f"{len(prontas[chave]):2d}/15 aceitas em {time.time() - inicio:.0f}s  {chave}")

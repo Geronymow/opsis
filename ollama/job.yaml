@@ -2,7 +2,7 @@ apiVersion: batch/v1
 kind: Job
 metadata: {name: frases, namespace: ollama}
 spec:
-  backoffLimit: 3
+  backoffLimit: 6
   activeDeadlineSeconds: 14400
   template:
     spec:

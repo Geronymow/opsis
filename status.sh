@@ -2,9 +2,9 @@
 export KUBECONFIG=${KUBECONFIG:-$HOME/.kube/config}
 # Mostra o andamento do treino. Para atualizar sozinho: watch -n 10 ./status.sh
 export IP=$(kubectl -n monitoring get svc prometheus -o jsonpath='{.spec.clusterIP}')
-export ESTADO=$(kubectl -n gpteco get pods -l app=treino --no-headers 2>/dev/null | tail -1 | awk '{print $3}')
-export INICIO=$(kubectl -n gpteco get job treino -o jsonpath='{.status.startTime}' 2>/dev/null)
-export RODADA=$(kubectl -n gpteco get job treino -o jsonpath='{.spec.template.spec.containers[0].env[?(@.name=="RODADA")].value}' 2>/dev/null)
+export ESTADO=$(kubectl -n opsis get pods -l app=treino --no-headers 2>/dev/null | tail -1 | awk '{print $3}')
+export INICIO=$(kubectl -n opsis get job treino -o jsonpath='{.status.startTime}' 2>/dev/null)
+export RODADA=$(kubectl -n opsis get job treino -o jsonpath='{.spec.template.spec.containers[0].env[?(@.name=="RODADA")].value}' 2>/dev/null)
 python3 - <<'P'
 import json, os, urllib.parse, urllib.request
 from datetime import datetime, timedelta, timezone

@@ -43,7 +43,7 @@ spec:
             - {name: PYTHONPATH, value: /projeto/libs-2.16.0}
             - {name: PYTHONDONTWRITEBYTECODE, value: "1"}
             - {name: OMP_NUM_THREADS, value: "4"}
-            - {name: RODADA, value: operador-1}
+            - {name: RODADA, value: operador-2}
             - {name: PASSOS, value: "4000"}
             - {name: LOTE, value: "64"}
           resources: *res

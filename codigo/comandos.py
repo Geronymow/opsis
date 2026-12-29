@@ -102,7 +102,7 @@ GERAIS = {
                "list events", "show me the cluster events", "what happened recently in the cluster"],
     "kubectl get pods -A --field-selector=status.phase!=Running": ["which pods are not running", "any broken pods", "show failed pods", "pods with problems", "is any pod down",
                "list pods that are not running", "are there failing pods", "is any pod failing"],
-    "kubectl -n gpteco logs job/treino --tail=30": ["how is your training going", "training progress", "show the training logs", "are you still training", "how is the training",
+    "kubectl -n opsis logs job/treino --tail=30": ["how is your training going", "training progress", "show the training logs", "are you still training", "how is the training",
                "training status", "is the training done", "how far is the training"],
 }
 
@@ -136,7 +136,7 @@ RECUSAR_GERAL = [
     "erase all the data", "what time is the movie",
 ]
 
-ANTES = ["", "", "", "", "please ", "hey ", "can you tell me ", "hey gpteco ", "gpteco ", "i want to know ", "quick question "]
+ANTES = ["", "", "", "", "please ", "hey ", "can you tell me ", "hey opsis ", "opsis ", "i want to know ", "quick question "]
 DEPOIS = ["", "", "", "", " please", " now", " right now", " thanks"]
 
 

@@ -1,4 +1,4 @@
-"""Roda no servidor cada comando que o GPTeco pode sugerir (todos só leem)."""
+"""Roda no servidor cada comando que o Opsis pode sugerir (todos só leem)."""
 
 import subprocess
 import sys

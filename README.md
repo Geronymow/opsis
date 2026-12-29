@@ -1,9 +1,11 @@
-# GPTeco
+![Opsis](assets/opsis.jpeg)
+
+# OPSIS — Homelab Intelligence Agent
 
 Um GPT pequeno, escrito e treinado do zero, sem pesos prontos. Recebe um pedido em inglês
 e sugere o comando para operar o meu servidor de casa:
 
-    ./gpteco.sh "is grafana up?"
+    ./opsis.sh "is grafana up?"
     kubectl -n monitoring get deploy/grafana
 
 Ele só sugere, não executa. Quase tudo é leitura; as únicas ações são reiniciar um serviço
@@ -24,21 +26,21 @@ Roda inteiro no `ubuntu-server` (k3s, 4 núcleos, 7 GB de RAM, sem GPU). Nada tr
 | `codigo/dados.py`, `treinar.py`, `gerar.py` | ensaio inicial com textos de Machado de Assis |
 | `ollama/` | apoio temporário: cria variações das frases de treino |
 
-## Uso (no servidor, em `~/homelab/apps/gpteco`)
+## Uso (no servidor, em `~/homelab/apps/opsis`)
 
     kubectl apply -k .                 # inicia o treino
     ./status.sh                        # progresso, tempo restante e acerto
-    ./gpteco.sh "is grafana up?"       # pergunta ao melhor checkpoint
+    ./opsis.sh "is grafana up?"       # pergunta ao melhor checkpoint
 
 Para outra rodada, mude `RODADA` em `treino.yaml` e recrie o Job, que é imutável:
 
-    kubectl -n gpteco delete job treino && kubectl apply -k .
+    kubectl -n opsis delete job treino && kubectl apply -k .
 
 Com a mesma `RODADA`, o treino continua do último checkpoint.
 
 ## Enviar mudanças do Mac para o servidor
 
-    rsync -av --exclude .git ./ ubuntu-server:homelab/apps/gpteco/
+    rsync -av --exclude .git ./ ubuntu-server:homelab/apps/opsis/
 
 ## Como ler o acerto
 
