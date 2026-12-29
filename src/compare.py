@@ -31,8 +31,8 @@ def exam(formal, only=None):
     return rng.sample(pairs, min(300, len(pairs)))
 
 
-exams = {"short phrases": exam(False), "formal phrases": exam(True), "copying numbers": exam(None, r"--tail=\d+$"),
-         "actions": exam(None, "rollout restart|rmi --prune"), "refusals": exam(None, "^# sorry")}
+exams = {"short phrases": exam(False), "formal phrases": exam(True), "log lines": exam(None, r"--tail=\{n\}$"),
+         "actions": exam(None, "rollout restart|rmi --prune| patch "), "refusals": exam(None, "^# sorry")}
 for run in sys.argv[1:]:
     c = torch.load(Path(os.environ.get("DATA", "/data")) / "runs" / run / "best.pt")
     model = GPT(Config(**c["config"]))

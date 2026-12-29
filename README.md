@@ -9,7 +9,8 @@ request in English and suggests the command to operate my home server:
     kubectl -n monitoring get deploy/grafana
 
 It only suggests, it never executes. Almost everything is read-only; the only actions are
-restarting a service and removing unused container images.
+restarting a service, removing unused container images, and pausing or resuming its own
+training.
 
 It runs entirely on `ubuntu-server` (k3s, 4 cores, 7 GB of RAM, no GPU).
 

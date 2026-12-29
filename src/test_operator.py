@@ -5,13 +5,14 @@ import re
 import unittest
 
 from commands import (FORMAL, GENERAL_ACTIONS, GENERAL_READS, REFUSAL, SERVICE_ACTIONS, SERVICE_READS, action_commands,
-                      read_commands, sample)
+                      finish, read_commands, sample)
 from tokenizer import Tokenizer
 from train import CHARS, CONTEXT, IGNORE, build_batch
 
 READ_ONLY = re.compile(
     r"^(kubectl (-n \S+ )?(get|logs|describe|top) |free |df |uptime$|cat /(sys|etc/os-release)|ps aux|ip -4 -br addr$"
-    r"|ss -tln$|uname -r$|systemctl status |last reboot|apt list )"
+    r"|ss -tln$|uname -r$|systemctl status |last reboot|apt list "
+    r"|nslookup google.com 192.168.15.7$|ping -c 3 1.1.1.1$|systemctl --failed |journalctl -p err -n 20 )"
 )
 
 
@@ -25,14 +26,15 @@ class OperatorTests(unittest.TestCase):
 
     def test_actions_are_only_the_agreed_ones(self):
         for action in action_commands():
-            self.assertRegex(action, r"^(kubectl -n [a-z-]+ rollout restart (deploy|ds)/[a-z-]+|sudo k3s crictl rmi --prune)$")
+            self.assertRegex(action, r"^(kubectl -n [a-z-]+ rollout restart (deploy|ds)/[a-z-]+|sudo k3s crictl rmi --prune"
+                                     r"|kubectl -n opsis patch job/training -p '{\"spec\":{\"suspend\":(true|false)}}')$")
         self.assertFalse(set(action_commands()) & set(read_commands()))
 
     def test_every_sampled_command_is_listed(self):
         rng = random.Random(3)
-        allowed = {re.sub(r"--tail=\d+", "--tail=N", c) for c in read_commands() + action_commands() + [REFUSAL]}
+        allowed = {re.sub(r"--tail=(\d+|\{n\})", "--tail=N", c) for c in read_commands() + action_commands() + [REFUSAL]}
         for i in range(30000):
-            self.assertIn(re.sub(r"--tail=\d+", "--tail=N", sample(rng, exam=i % 2 == 0)[1]), allowed)
+            self.assertIn(re.sub(r"--tail=(\d+|\{n\})", "--tail=N", sample(rng, exam=i % 2 == 0)[1]), allowed)
 
     def test_formal_phrases_match_the_known_intents(self):
         known = {*SERVICE_READS, *SERVICE_ACTIONS, *GENERAL_ACTIONS, *GENERAL_READS, "REFUSE_SERVICE"}
@@ -59,6 +61,11 @@ class OperatorTests(unittest.TestCase):
         _, y = build_batch([("uptime", "uptime"), ("show the uptime", "uptime")], tok)
         for row in y:
             self.assertEqual(tok.decode([i for i in row.tolist() if i != IGNORE]), "uptime\n")
+
+    def test_numbers_are_copied_by_code(self):
+        self.assertEqual(finish("logs --tail={n}", "Show me the last 169 lines"), "logs --tail=169")
+        self.assertEqual(finish("logs --tail={n}", "Show me the last lines"), "logs --tail=50")
+        self.assertEqual(finish("uptime", "uptime 12"), "uptime")
 
     def test_fits_in_the_context(self):
         rng = random.Random(0)

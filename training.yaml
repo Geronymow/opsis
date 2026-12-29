@@ -43,7 +43,7 @@ spec:
             - {name: PYTHONPATH, value: /data/libs-2.16.0}
             - {name: PYTHONDONTWRITEBYTECODE, value: "1"}
             - {name: OMP_NUM_THREADS, value: "4"}
-            - {name: RUN, value: operator-2}
+            - {name: RUN, value: operator-3}
             - {name: STEPS, value: "4000"}
             - {name: BATCH, value: "64"}
           resources: *res

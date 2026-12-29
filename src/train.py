@@ -13,7 +13,7 @@ from pathlib import Path
 import torch
 from prometheus_client import Counter, Gauge, start_http_server
 
-from commands import normalize, sample
+from commands import finish, normalize, sample
 from model import GPT, Config
 from tokenizer import Tokenizer
 
@@ -88,7 +88,7 @@ def answer(model, tok, request):
             if following.item() == 0:   # "\n" ends the command
                 break
             ids = torch.cat([ids, following], dim=1)
-    return tok.decode(ids[0, start:].tolist())
+    return finish(tok.decode(ids[0, start:].tolist()), request)
 
 
 def main():

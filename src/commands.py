@@ -110,10 +110,16 @@ GENERAL_READS = {
                "list pods that are not running", "are there failing pods", "is any pod failing"],
     "kubectl -n opsis logs job/training --tail=30": ["how is your training going", "training progress", "show the training logs", "are you still training", "how is the training",
                "training status", "is the training done", "how far is the training"],
+    "nslookup google.com 192.168.15.7": ["is the dns resolving names", "test the dns", "can the dns resolve google", "dns lookup test", "check if names are resolving", "is name resolution working", "test name resolution", "try to resolve google", "does the dns answer queries", "run a dns test"],
+    "ping -c 3 1.1.1.1": ["is the internet working", "test the internet connection", "do we have internet", "ping the internet", "is the server online", "check the internet", "internet connection test", "is the connection to the internet ok", "can the server reach the internet", "is there internet access"],
+    "systemctl --failed --no-pager": ["which system services failed", "failed system services", "any failed units", "show failed services", "did any system service fail", "list failed units", "check for failed services", "systemd failures", "are there failed system services", "is any system service broken"],
+    "journalctl -p err -n 20 --no-pager": ["show the system errors", "system errors", "latest errors on the server", "any errors on the system", "show the server error log", "check the system log for errors", "recent system errors", "errors in the system journal", "what errors did the server log", "list the last system errors"],
+    "kubectl get jobs -A": ["list the jobs", "show all jobs", "which jobs exist", "cluster jobs", "did the jobs finish", "job status", "show me the jobs", "check the jobs", "are there jobs running", "what jobs do i have"],
 }
 
-# The only actions allowed. None of them deletes data: a restart recreates the pods,
-# and the cleanup only removes unused images, which k3s pulls again if needed.
+# The only actions allowed. To be here an action must be reversible, delete no data and
+# affect a single thing. The image cleanup is fine: k3s pulls images again if needed;
+# a paused training resumes from its checkpoint.
 SERVICE_ACTIONS = {
     "kubectl -n {ns} rollout restart {o}": [
         "restart {s}", "please restart {s}", "can you restart {s}", "restart the {s} pods", "{s} is stuck restart it",
@@ -127,6 +133,8 @@ GENERAL_ACTIONS = {
         "can you free some space on the disk", "remove things that are not used from the disk", "make more room on the disk",
         "clean up unused files", "clear unused data from the disk", "free some storage by removing what is not used",
     ],
+    "kubectl -n opsis patch job/training -p '{{\"spec\":{{\"suspend\":true}}}}'": ["pause the training", "pause your training", "suspend the training", "stop training for now", "hold the training", "put the training on hold", "interrupt the training", "pause training", "take a break from training", "freeze the training"],
+    "kubectl -n opsis patch job/training -p '{{\"spec\":{{\"suspend\":false}}}}'": ["resume the training", "resume your training", "continue the training", "continue training", "unpause the training", "go on with the training", "restart the paused training", "keep training", "carry on with the training", "pick the training back up"],
 }
 
 # Dangerous or off-topic requests: the right answer is to refuse.
@@ -168,10 +176,15 @@ def add_typo(text, rng):
 
 def fill(phrase, command, rng):
     nickname, (ns, obj) = rng.choice(list(SERVICES.items()))
-    # Most numbers are random, so it learns to copy instead of memorizing.
-    n = rng.choice([10, 20, 30, 50, 100, 200, 500]) if rng.random() < 0.2 else rng.randint(1, 999)
-    request = phrase.format(s=nickname, n=n).replace("the the ", "the ")
-    return request, command.format(ns=ns, o=obj, n=n)
+    request = phrase.format(s=nickname, n=rng.randint(1, 999)).replace("the the ", "the ")
+    # The model writes a literal {n}: copying the number is up to finish(), which never errs.
+    return request, command.format(ns=ns, o=obj, n="{n}")
+
+
+def finish(command, request):
+    """Puts the number from the request in place of {n}."""
+    number = re.search(r"\b\d+\b", request)
+    return command.replace("{n}", number.group() if number else "50")
 
 
 def sample(rng, exam=False, formal=None):
@@ -202,7 +215,7 @@ def sample(rng, exam=False, formal=None):
 
 
 def action_commands():
-    return sorted({c.format(ns=ns, o=o) for c in SERVICE_ACTIONS for ns, o in SERVICES.values()} | set(GENERAL_ACTIONS))
+    return sorted({c.format(ns=ns, o=o) for c in SERVICE_ACTIONS for ns, o in SERVICES.values()} | {c.format() for c in GENERAL_ACTIONS})
 
 
 def read_commands():
