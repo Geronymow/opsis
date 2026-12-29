@@ -1,5 +1,7 @@
 """Teaches Opsis to turn requests in English into commands.
 
+With INIT_FROM=<run>, it starts from what that run learned instead of from zero: the
+way to fix bad habits with new examples, without reading everything again.
 With PRETRAIN_STEPS, it first reads English text (see corpus.py), predicting each next
 character: words and sentences before the task.
 
@@ -26,6 +28,7 @@ STEPS = int(os.environ.get("STEPS", "4000"))
 BATCH = int(os.environ.get("BATCH", "64"))
 LR = float(os.environ.get("LR", "1e-3"))
 PRETRAIN = int(os.environ.get("PRETRAIN_STEPS", "0"))
+INIT_FROM = os.environ.get("INIT_FROM")
 TOTAL = PRETRAIN + STEPS
 EVAL_EVERY = 250
 torch.set_num_threads(int(os.environ.get("THREADS", "4")))
@@ -160,6 +163,9 @@ def main():
         optimizer.load_state_dict(c["optimizer"])
         step, best = c["step"], c["best"]
         print(f"resuming from step {step}", flush=True)
+    elif INIT_FROM:
+        model.load_state_dict(torch.load(DATA / "runs" / INIT_FROM / "best.pt")["model"])
+        print(f"starting from what {INIT_FROM} learned", flush=True)
 
     if step < PRETRAIN:
         text, aside = load_text("train.txt"), load_text("validation.txt")

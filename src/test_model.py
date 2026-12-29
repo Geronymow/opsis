@@ -53,6 +53,12 @@ class ModelTests(unittest.TestCase):
         self.assertEqual(tuple(x.shape), (4, CONTEXT))
         self.assertTrue(torch.equal(x[:, 1:], y[:, :-1]))
 
+    def test_learning_rate_restarts_for_each_phase(self):
+        import train
+        train.PRETRAIN, train.STEPS = 1000, 2000
+        self.assertAlmostEqual(train.learning_rate(0), train.learning_rate(1000))
+        self.assertLess(train.learning_rate(999), train.learning_rate(1100))
+
     def test_corpus_is_written_like_requests(self):
         from corpus import docs_text, paragraphs
         page = "---\ntitle: Pods\n---\nA *Pod* is the [smallest unit](/docs/x/) you can\ndeploy in Kubernetes.\n\n```\nkubectl get pods\n```\n\n## Usage\n"
