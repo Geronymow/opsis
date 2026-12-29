@@ -13,8 +13,8 @@ spec:
   hard:
     requests.cpu: "2"
     requests.memory: 2Gi
-    limits.cpu: "5"
-    limits.memory: 3Gi
+    limits.cpu: "6"
+    limits.memory: 4Gi
 ---
 # If the node runs out of memory, trainings tend to be evicted before other pods.
 apiVersion: scheduling.k8s.io/v1

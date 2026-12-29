@@ -1,0 +1,5 @@
+#!/bin/sh
+# Opens the Opsis terminal. On the server it runs directly; from another machine, over SSH.
+HERE=homelab/apps/opsis/cli/opsis.py
+[ "$(hostname)" = ubuntu ] && exec python3 -B "$HOME/$HERE"
+exec ssh -t "${OPSIS_HOST:-ubuntu-server}" "python3 -B ~/$HERE"

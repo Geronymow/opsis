@@ -1,7 +1,7 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: opsis
-resources: [base.yaml, training.yaml]
+resources: [base.yaml, training.yaml, serving.yaml]
 configMapGenerator:
   - name: src
     options: {disableNameSuffixHash: true}
@@ -12,6 +12,7 @@ configMapGenerator:
       - src/phrases.json
       - src/commands.py
       - src/ask.py
+      - src/server.py
       - src/compare.py
       - src/test_model.py
       - src/test_operator.py
