@@ -109,11 +109,14 @@ def ollama():
 def generate(url, prompt, schema, temperature):
     body = {"model": MODEL, "prompt": prompt, "stream": False, "format": schema,
             "options": {"temperature": temperature, "num_predict": 700}}
-    for _ in range(3):
+    for _ in range(5):
         try:
             return json.loads(post(url + "/api/generate", body, timeout=900)["response"])
-        except (OSError, ValueError, KeyError) as error:   # timeout or truncated JSON
-            print("  trying again:", error)
+        except (OSError, ValueError, KeyError) as error:   # truncated JSON, or Ollama restarting
+            # Near its memory limit Ollama is sometimes restarted by Kubernetes (OOMKilled):
+            # only its own pod, never the rest of the server. Wait for it to come back.
+            print("  trying again:", error, flush=True)
+            time.sleep(30 if isinstance(error, OSError) else 0)
     return None
 
 
