@@ -1,6 +1,7 @@
 """These run before every training; if one fails, training does not start."""
 
 import math
+import random
 import unittest
 
 import torch
@@ -44,6 +45,18 @@ class ModelTests(unittest.TestCase):
             loss.backward()
             opt.step()
         self.assertLess(loss.item(), 0.1)
+
+    def test_text_windows_predict_the_next_character(self):
+        from train import CONTEXT, text_batch
+        ids = torch.arange(500) % 90
+        x, y = text_batch(ids, random.Random(0), 4)
+        self.assertEqual(tuple(x.shape), (4, CONTEXT))
+        self.assertTrue(torch.equal(x[:, 1:], y[:, :-1]))
+
+    def test_corpus_is_written_like_requests(self):
+        from corpus import docs_text, paragraphs
+        page = "---\ntitle: Pods\n---\nA *Pod* is the [smallest unit](/docs/x/) you can\ndeploy in Kubernetes.\n\n```\nkubectl get pods\n```\n\n## Usage\n"
+        self.assertEqual(list(paragraphs(docs_text(page))), ["a pod is the smallest unit you can deploy in kubernetes"])
 
 
 if __name__ == "__main__":

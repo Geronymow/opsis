@@ -1,4 +1,4 @@
-# libraries (first time only) -> tests -> training
+# libraries (first time only) -> tests -> reading English (pre-training) -> training
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -43,7 +43,8 @@ spec:
             - {name: PYTHONPATH, value: /data/libs-2.16.0}
             - {name: PYTHONDONTWRITEBYTECODE, value: "1"}
             - {name: OMP_NUM_THREADS, value: "4"}
-            - {name: RUN, value: operator-3}
+            - {name: RUN, value: operator-4}
+            - {name: PRETRAIN_STEPS, value: "3000"}
             - {name: STEPS, value: "4000"}
             - {name: BATCH, value: "64"}
           resources: *res

@@ -347,6 +347,10 @@
   "Please tell me which updates are available for installation on the server."
  ],
  "kubectl get pods -A": [
+  "How many pods are running on the server?",
+  "Could you count the pods in the cluster for me?",
+  "What is the total number of pods?",
+  "Please show me the pods that are running.",
   "Could you list all the pods currently active in the cluster?",
   "Please show me every pod that is running within the cluster.",
   "What pods are currently active in the Kubernetes cluster?",
@@ -683,5 +687,19 @@
   "Could you play some music for me?",
   "What is your favorite color?",
   "Can you delete the logs of the server?"
+ ],
+ "kubectl top node": [
+  "How much CPU is available on the server right now?",
+  "Could you tell me how much CPU the server is using?",
+  "What is the current CPU usage of the node?",
+  "Please show me how busy the processor is.",
+  "How much of the CPU and memory is the node using?",
+  "Is the processor of the server very busy at the moment?",
+  "Could you check the resource usage of the node?",
+  "How much processing capacity is still free?",
+  "Please tell me the CPU usage of the server.",
+  "Can you show me how loaded the CPU is?",
+  "What percentage of the CPU is in use now?",
+  "How much CPU does the node have left?"
  ]
 }

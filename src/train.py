@@ -1,5 +1,8 @@
 """Teaches Opsis to turn requests in English into commands.
 
+With PRETRAIN_STEPS, it first reads English text (see corpus.py), predicting each next
+character: words and sentences before the task.
+
 Only the answer counts as an error: the request is context, it is not graded.
 If the pod dies, training resumes from the last checkpoint.
 """
@@ -22,6 +25,8 @@ RUN = os.environ.get("RUN", "operator-1")
 STEPS = int(os.environ.get("STEPS", "4000"))
 BATCH = int(os.environ.get("BATCH", "64"))
 LR = float(os.environ.get("LR", "1e-3"))
+PRETRAIN = int(os.environ.get("PRETRAIN_STEPS", "0"))
+TOTAL = PRETRAIN + STEPS
 EVAL_EVERY = 250
 torch.set_num_threads(int(os.environ.get("THREADS", "4")))
 
@@ -36,10 +41,12 @@ m_accuracy = Gauge("training_accuracy", "Fraction of commands identical to the e
 
 
 def learning_rate(step):
-    """Ramps up for 100 steps (warm-up), then follows a curve down to 10%."""
+    """Each phase ramps up for 100 steps (warm-up), then follows a curve down to 10%."""
+    start, length = (0, PRETRAIN) if step < PRETRAIN else (PRETRAIN, STEPS)
+    step -= start
     if step < 100:
         return LR * (step + 1) / 100
-    progress = (step - 100) / max(1, STEPS - 100)
+    progress = (step - 100) / max(1, length - 100)
     return LR * (0.1 + 0.45 * (1 + math.cos(math.pi * progress)))
 
 
@@ -61,6 +68,42 @@ def build_batch(pairs, tok):
         x[i, : len(ids) - 1] = ids[:-1]
         y[i, len(r) - 1 : len(ids) - 1] = ids[len(r) :]
     return x, y
+
+
+def load_text(name):
+    """The corpus as character ids. It has only "\\n" and printable ASCII, so id = code - 31."""
+    codes = torch.frombuffer(bytearray((DATA / "corpus" / name).read_bytes()), dtype=torch.uint8)
+    assert bool(((codes == 10) | ((codes >= 32) & (codes <= 126))).all()), "unknown character in the corpus"
+    ids = codes - 31
+    ids[codes == 10] = 0
+    return ids
+
+
+def text_batch(ids, rng, size):
+    """Random windows of the text: every character predicts the next one."""
+    starts = [rng.randrange(len(ids) - CONTEXT - 1) for _ in range(size)]
+    rows = torch.stack([ids[s : s + CONTEXT + 1] for s in starts]).long()
+    return rows[:, :-1], rows[:, 1:]
+
+
+@torch.no_grad()
+def text_loss(model, batches):
+    model.eval()
+    loss = sum(model(x, y)[1].item() for x, y in batches) / len(batches)
+    model.train()
+    return loss
+
+
+@torch.no_grad()
+def continue_text(model, tok, start, length=70):
+    """How the model goes on from a few words: shows what it has learned to write."""
+    model.eval()
+    ids = tok.encode(start)
+    for _ in range(length):
+        logits = model(torch.tensor([ids[-model.cfg.context :]]))[0]
+        ids.append(logits[0, -1].argmax().item())
+    model.train()
+    return tok.decode(ids).replace("\n", " / ")
 
 
 @torch.no_grad()
@@ -118,16 +161,33 @@ def main():
         step, best = c["step"], c["best"]
         print(f"resuming from step {step}", flush=True)
 
+    if step < PRETRAIN:
+        text, aside = load_text("train.txt"), load_text("validation.txt")
+        fixed = random.Random(4)
+        text_seen = [text_batch(text, fixed, BATCH) for _ in range(8)]
+        text_exam = [text_batch(aside, fixed, BATCH) for _ in range(8)]
+        text_rng = random.Random(3 + step)
+        print(f"reading: {len(text):,} characters, {len(aside):,} kept aside", flush=True)
+
     rng = random.Random(1000 + step)
-    m_target.labels(RUN).set(STEPS)
+    m_target.labels(RUN).set(TOTAL)
     while True:
-        if step % EVAL_EVERY == 0 or step >= STEPS:
+        reading = step < PRETRAIN
+        if reading and step % EVAL_EVERY == 0:
+            lt, lv = text_loss(model, text_seen), text_loss(model, text_exam)
+            for name, loss in (("train", lt), ("validation", lv)):
+                m_loss.labels(RUN, name).set(loss)
+            print(f"\nstep {step}/{TOTAL}  reading  loss {lt:.3f}/{lv:.3f}")
+            print(f"  continues: {continue_text(model, tok, 'the pod is ')}", flush=True)
+            save(last, optimizer=optimizer.state_dict(), best=best, model=model.state_dict(),
+                 config=vars(cfg), chars=tok.chars, step=step)
+        elif step % EVAL_EVERY == 0 or step >= TOTAL:
             lt, at, _ = evaluate(model, seen, tok)
             lv, av, wrong = evaluate(model, exam, tok)
             for name, loss, accuracy in (("train", lt, at), ("validation", lv, av)):
                 m_loss.labels(RUN, name).set(loss)
                 m_accuracy.labels(RUN, name).set(accuracy)
-            print(f"\nstep {step}/{STEPS}  loss {lt:.3f}/{lv:.3f}  accuracy: train {at:.0%}, unseen phrases {av:.0%}")
+            print(f"\nstep {step}/{TOTAL}  loss {lt:.3f}/{lv:.3f}  accuracy: train {at:.0%}, unseen phrases {av:.0%}")
             common = dict(model=model.state_dict(), config=vars(cfg), chars=tok.chars, step=step)
             if av > best:
                 best = av
@@ -138,11 +198,14 @@ def main():
                 print(f"  wrong: {request}\n    said:     {answer(model, tok, request)}\n    expected: {expected}")
             print(end="", flush=True)
             model.train()
-        if step >= STEPS:
+        if step >= TOTAL:
             break
         for group in optimizer.param_groups:
             group["lr"] = learning_rate(step)
-        x, y = build_batch([sample(rng) for _ in range(BATCH)], tok)
+        if reading:
+            x, y = text_batch(text, text_rng, BATCH)
+        else:
+            x, y = build_batch([sample(rng) for _ in range(BATCH)], tok)
         _, loss = model(x, y)     # 1. predict and measure the error
         optimizer.zero_grad()
         loss.backward()           # 2. how much each weight is to blame

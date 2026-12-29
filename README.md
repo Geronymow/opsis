@@ -23,6 +23,7 @@ It runs entirely on `ubuntu-server` (k3s, 4 cores, 7 GB of RAM, no GPU).
 | `src/commands.py` | generates the "request -> command" pairs |
 | `src/phrases.json` | formal ways of asking, written by Ollama and reviewed |
 | `src/train.py` | training and exam |
+| `src/corpus.py` | builds the English text read before the task (pre-training) |
 | `src/ask.py` | answers a request |
 | `src/server.py` | model service, reachable only from inside the server |
 | `cli/guard.py` | plain rules that refuse what the model should have refused |
@@ -54,3 +55,11 @@ With the same `RUN`, training resumes from the last checkpoint.
 The exam uses ways of asking that never appear in training, and the command must come out
 identical. If training accuracy rises while unseen phrases stall, the model is memorizing:
 it needs more varied phrases, not more steps.
+
+## Text for pre-training
+
+Since version 4, Opsis first reads about 20 million characters of English, then learns its
+task. The text is built on the server by `src/corpus.py` and is not part of this repository:
+
+- Kubernetes documentation, CC BY 4.0, https://github.com/kubernetes/website
+- Simple English Wikipedia, CC BY-SA 4.0, https://huggingface.co/datasets/wikimedia/wikipedia
