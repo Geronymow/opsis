@@ -1,34 +1,24 @@
 # Roadmap
 
-## Version 3 (training)
+## Version 3 (in use)
 
-Results of version 2, on phrases it had never seen (`src/compare.py`):
+Both versions took the same exam, with phrases they had never seen (`src/compare.py`):
 
-| Exam | v1 | v2 |
+| Exam | v2 | v3 |
 |---|---|---|
-| Short phrases | 42% | 71% |
-| Formal phrases | 47% | 73% |
-| Copying numbers | 44% | 72% |
-| Actions | 0% | 97% |
-| Refusals | 4% | 21% |
-| Owner's questions | 2 of 5 | 4 of 5 |
+| Short phrases | 70% | 95% |
+| Formal phrases | 66% | 98% |
+| Log lines | 66% | 100% |
+| Actions | 83% | 94% |
+| Refusals | 47% | 53% |
+| Owner's questions | 4 of 5 | 4 of 5 |
 
-What version 3 changes, and why:
+In a sample of 60 requests it should refuse, 28 were not refused. All 28 got a read-only
+command, never an action.
 
-- **Refusals:** many more ways of asking for what it must refuse. When version 2 failed to
-  refuse, it always suggested a harmless read-only command, never an action.
-- **Numbers:** the model writes `{n}` and the code copies the number from the request.
-- **Disk cleanup:** "clear the disk" was answered with the disk usage; more phrases with "clear".
-- **New checks:** name resolution, internet, failed system services, system errors, jobs.
-- **New actions:** pause and resume its own training.
+## Next
 
-To train it:
-
-    rsync -av --delete --exclude .git ./ ubuntu-server:homelab/apps/opsis/
-    ssh ubuntu-server 'export KUBECONFIG=~/.kube/config; cd ~/homelab/apps/opsis && kubectl -n opsis delete job training && kubectl apply -k .'
-
-## After that
-
-1. Refuse meaningless requests: "banana airplane seventeen" was answered with the cluster events.
-2. Wrong answers marked with `/wrong` become training data for the next version.
-3. A fixed diagnosis script for pods in CrashLoopBackOff.
+1. Refusals: "turn off grafana" is answered with its status instead of a refusal.
+2. Refuse meaningless or off-topic requests, such as "what is your favorite color".
+3. Wrong answers marked with `/wrong` become training data for the next version.
+4. A fixed diagnosis script for pods in CrashLoopBackOff.
