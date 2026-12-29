@@ -1,0 +1,68 @@
+# Model service. ClusterIP only: it is reached from inside the server, not from the network.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: opsis
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: opsis}
+  template:
+    metadata:
+      labels: {app: opsis}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, runAsUser: 1000, runAsGroup: 1000, fsGroup: 1000}
+      initContainers:
+        - name: libraries
+          image: python:3.14-slim
+          command: [sh, -ec]
+          args:
+            - |
+              [ -f /data/libs-api/.ready ] && exit 0
+              rm -rf /data/libs-api
+              pip install --no-cache-dir --target /data/libs-api "fastapi<1" "uvicorn<1"
+              touch /data/libs-api/.ready
+          env: [{name: HOME, value: /tmp}]
+          resources: &res
+            requests: {cpu: 50m, memory: 256Mi}
+            limits: {cpu: "1", memory: 768Mi}
+          volumeMounts: [{name: data, mountPath: /data}]
+      containers:
+        - name: opsis
+          image: python:3.14-slim
+          workingDir: /src
+          command: [python, -W, ignore, -m, uvicorn, server:app, --host, 0.0.0.0, --port, "8000", --no-access-log]
+          env:
+            - {name: PYTHONPATH, value: "/data/libs-2.16.0:/data/libs-api"}
+            - {name: PYTHONDONTWRITEBYTECODE, value: "1"}
+            - {name: OMP_NUM_THREADS, value: "1"}
+            - {name: RUN, value: operator-2}
+          ports: [{name: http, containerPort: 8000}]
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            initialDelaySeconds: 60
+            timeoutSeconds: 5
+          resources: *res
+          volumeMounts:
+            - {name: src, mountPath: /src}
+            - {name: data, mountPath: /data, readOnly: true}
+      volumes:
+        - name: src
+          configMap: {name: src}
+        - name: data
+          persistentVolumeClaim: {claimName: data}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: opsis
+spec:
+  selector: {app: opsis}
+  ports: [{name: http, port: 8000, targetPort: http}]
