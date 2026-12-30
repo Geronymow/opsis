@@ -1,8 +1,13 @@
 # Roadmap
 
-## Version 3 (in use)
+## In use: version 4
 
-Both versions took the same exam, with phrases they had never seen (`src/compare.py`):
+`serving.yaml` serves `operator-4`. Versions 5 and 6 were not adopted (see below), and
+version 7 has not been adopted yet.
+
+## Version 3 (replaced by version 4)
+
+Versions 2 and 3 took the same exam, with phrases they had never seen (`src/compare.py`):
 
 | Exam | v2 | v3 |
 |---|---|---|
